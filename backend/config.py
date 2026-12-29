@@ -70,6 +70,7 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash"
     llm_max_retries: int = 2
+    llm_timeout_seconds: int = 60  # per model call (Gemini); not retried
 
     # RAG / vector store
     vector_db_path: str = "./chroma_db"

@@ -12,10 +12,16 @@ verified here.
 """
 from __future__ import annotations
 
+import socket
+import threading
 from unittest.mock import MagicMock, patch
 
 import pytest
+from google import genai
+from google.genai import errors
 
+from backend.llm import gemini_provider
+from backend.llm.base import ModelTimeout
 from backend.llm.gemini_provider import GeminiProvider
 
 
@@ -84,3 +90,52 @@ def test_raises_after_exhausting_all_retries():
 
     with pytest.raises(Exception, match="persistent failure"):
         provider._complete("sys", "user")
+
+
+def test_client_is_built_with_a_time_limit():
+    with patch("backend.llm.gemini_provider.genai.Client") as mock_client_cls:
+        GeminiProvider(api_key="fake-key-for-testing")
+
+    assert mock_client_cls.call_args.kwargs["http_options"].timeout == 60_000
+
+
+def test_a_server_side_deadline_is_not_retried():
+    provider, mock_client = _make_provider_with_mock_client()
+    mock_client.models.generate_content.side_effect = errors.ServerError(504, {"error": {"message": "deadline"}})
+
+    with pytest.raises(ModelTimeout):
+        provider._complete("sys", "user")
+    assert mock_client.models.generate_content.call_count == 1
+
+
+def test_a_silent_model_times_out_through_the_real_sdk(monkeypatch):
+    """A real SDK client against a local server that accepts the request and never answers."""
+    monkeypatch.setattr(gemini_provider.settings, "llm_timeout_seconds", 1)
+    requests_seen = []
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen()
+
+        def accept():
+            while True:
+                try:
+                    requests_seen.append(server.accept()[0])
+                except OSError:
+                    return
+
+        threading.Thread(target=accept, daemon=True).start()
+        real_client = genai.Client
+        url = f"http://127.0.0.1:{server.getsockname()[1]}"
+
+        def local_client(api_key, http_options):
+            return real_client(api_key=api_key, http_options=http_options.model_copy(update={"base_url": url}))
+
+        with patch("backend.llm.gemini_provider.genai.Client", side_effect=local_client):
+            provider = GeminiProvider(api_key="fake-key-for-testing")
+
+        with pytest.raises(ModelTimeout):
+            provider._complete("sys", "user")
+
+    assert len(requests_seen) == 1  # no second attempt
+    for connection in requests_seen:
+        connection.close()
