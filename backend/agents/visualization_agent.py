@@ -15,6 +15,9 @@ def choose_chart(columns: list[str], rows: list[dict]) -> dict:
     if len(columns) == 1:
         return {"type": "kpi", "columns": columns, "reason": "Single-value result."}
 
+    if len(rows) == 1:  # one point compares nothing, and draws a meaningless axis
+        return {"type": "table", "columns": columns, "reason": "Single-row result."}
+
     dimension, metric = columns[0], columns[-1]
     sample_metric = next((r[metric] for r in rows if r.get(metric) is not None), None)
 

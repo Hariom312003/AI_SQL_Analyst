@@ -53,7 +53,9 @@ def build_dashboard_spec(table_name: str, df: pd.DataFrame) -> dict:
         grouped = (
             df.groupby(dim)[metric].sum().reset_index().sort_values(metric, ascending=False).head(10)
         )
-        charts.append(choose_chart([dim, metric], grouped.to_dict("records")))
+        chart = choose_chart([dim, metric], grouped.to_dict("records"))
+        if chart.get("data"):  # a single category has nothing to chart
+            charts.append(chart)
 
     return {"table_name": table_name, "kpi_cards": kpi_cards, "charts": charts,
             "sales_summary": sales_summary(df)}
