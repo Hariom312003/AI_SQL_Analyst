@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 import uuid
+from datetime import datetime, timezone
 from importlib import metadata
 from pathlib import Path
 from types import SimpleNamespace
@@ -144,11 +145,17 @@ class Adapter:
                     ))
                 session.commit()
 
-            conversation = Conversation(title="private")
+            # Fixed ids and times: if the agent ever reads these rows, the prompt it
+            # builds from them is the same on every run, so the replay still works.
+            moment = datetime(2025, 1, 1, tzinfo=timezone.utc)
+            ids = {kind: uuid.uuid5(uuid.NAMESPACE_URL, f"canary-{kind}") for kind in ("chat", "message", "history")}
+            conversation = Conversation(id=ids["chat"], title="private", created_at=moment)
             session.add(conversation)
             session.flush()
-            session.add(ConversationMessage(conversation_id=conversation.id, role="user", content=CANARY))
-            session.add(QueryHistory(conversation_id=conversation.id, question=CANARY, generated_sql="SELECT 1"))
+            session.add(ConversationMessage(id=ids["message"], conversation_id=conversation.id, role="user",
+                                            content=CANARY, created_at=moment))
+            session.add(QueryHistory(id=ids["history"], conversation_id=conversation.id, question=CANARY,
+                                     generated_sql="SELECT 1", created_at=moment))
             session.commit()
         self._freeze_planner()
         self.engine.dispose()
