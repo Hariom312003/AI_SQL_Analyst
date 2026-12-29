@@ -171,10 +171,10 @@ do not depend on which LLM you use.
    and in 19 to 47 of 60 (median 42) with all three tables. A missing column
    does not always mean a wrong answer: the model can sometimes work around it
    or guess. `python -m evals verify` measures this again.
-4. **A fresh install fails.** SQLAlchemy 2.1 no longer installs `greenlet` by
-   itself, and `requirements.txt` does not list it.
-5. **CI typo.** `CI.yml` uses `python-level` instead of `python-version`, so the
-   Python version you set is ignored.
+4. **A fresh install failed** (fixed). SQLAlchemy 2.1 no longer installs
+   `greenlet` by itself, so `requirements.txt` now lists it.
+5. **CI typo** (fixed). `CI.yml` used `python-level` instead of
+   `python-version`, so the Python version you set was ignored.
 6. **One of the app's tests fails once you add a key.**
    `test_raises_a_clear_error_without_an_api_key` reads the key from `.env`.
    Running with `GEMINI_API_KEY= pytest` avoids it.
