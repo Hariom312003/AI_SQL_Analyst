@@ -26,6 +26,7 @@ from backend.database.models import (
 )
 from backend.database.postgres import get_db, sync_engine
 from backend.exceptions import DatasetNotFoundError, IngestionError
+from backend.launcher import code_version
 from backend.llm.base import ModelTimeout
 from backend.profiling.profiler import profile_dataframe
 from backend.rag.retriever import rebuild_schema_index
@@ -38,6 +39,7 @@ from backend.schemas import (
 )
 
 router = APIRouter()
+_VERSION = code_version()  # of the code this process loaded
 
 
 def get_workflow(request: Request) -> Any:
@@ -51,7 +53,7 @@ def get_workflow(request: Request) -> Any:
 # --------------------------------------------------------------- Health --
 @router.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": _VERSION}
 
 
 # ------------------------------------------------------------- Datasets --
