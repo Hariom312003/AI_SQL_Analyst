@@ -6,6 +6,7 @@ from typing import Optional, TypedDict
 
 class AgentState(TypedDict, total=False):
     conversation_id: Optional[str]
+    dataset_id: Optional[str]  # the dataset selected in the UI
     history: list[dict]
 
     question: str

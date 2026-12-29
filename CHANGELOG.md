@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Chat no longer counts rows twice after a file is uploaded again: it reads one copy, the selected dataset.
+- Queries run in a read-only transaction, and writes hidden inside `WITH`, `SELECT INTO` and `FOR UPDATE` are rejected.
+- `UNION`, `INTERSECT` and `EXCEPT` queries are no longer rejected.
+- A query that fails the safety checks is reported as not run, instead of as validated.
+
 ## [1.0.0] - 2026-07-14
 
 ### Added
