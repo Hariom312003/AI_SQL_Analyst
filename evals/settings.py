@@ -27,6 +27,7 @@ class Settings:
     rpm: float
     max_retries: int
     case_timeout_s: float
+    request_timeout_s: float
     max_usd: float
     gate: GateThresholds
 
@@ -44,6 +45,7 @@ def load_settings(path: Path | None = None) -> Settings:
         rpm=float(os.getenv("EVAL_RPM") or llm["rpm"]),
         max_retries=int(llm["max_retries"]),
         case_timeout_s=float(run["case_timeout_s"]),
+        request_timeout_s=float(run["request_timeout_s"]),
         max_usd=float(os.getenv("EVAL_MAX_USD") or run["max_usd"]),
         gate=GateThresholds(**raw["gate"]),
     )

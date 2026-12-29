@@ -1,5 +1,6 @@
 """Caching, retries, rate limiting, quota, budget and secret redaction."""
 import json
+import time
 
 import pytest
 
@@ -178,3 +179,49 @@ def test_price_matching():
     assert PRICES.rate("m-1", "m-1-001") == (1.0, 2.0)
     assert PRICES.rate("m-1", "m-1-lite") == (0.5, 0.5)  # charged as the model that answered
     assert PRICES.rate("unknown") is None
+
+
+def _timed_out_run(waiting_for_model: bool):
+    from evals.adapter import Adapter
+    from evals.llm import Recorder, current_recorder
+
+    class SlowWorkflow:
+        def invoke(self, state):
+            current_recorder.get().in_flight = waiting_for_model
+            time.sleep(1)
+            return {}
+
+    adapter = Adapter.__new__(Adapter)  # only `run` is under test, no database
+    adapter.workflow = SlowWorkflow()
+    recorder = Recorder()
+    output = adapter.run("q", (), recorder, timeout_s=0.1)
+    assert output.timed_out and recorder.abandoned
+    return recorder
+
+
+def test_timeout_while_waiting_for_the_model_is_an_api_error_not_a_wrong_answer():
+    assert "no reply from the model" in _timed_out_run(waiting_for_model=True).api_error
+
+
+def test_timeout_inside_the_agent_still_counts_against_the_agent():
+    assert _timed_out_run(waiting_for_model=False).api_error is None
+
+
+def test_no_more_requests_once_a_case_is_abandoned(tmp_path):
+    from evals.llm import APIFailure, Meter, RateLimiter, Recorder, ResponseCache, current_recorder
+    from evals.pricing import PriceTable
+
+    recorder, calls = Recorder(), []
+    current_recorder.set(recorder)
+
+    def live():
+        calls.append(1)
+        recorder.abandoned = True  # the case gave up while this request was out
+        raise TimeoutError("slow")
+
+    meter = Meter(cache=ResponseCache(tmp_path / "c.sqlite"), limiter=RateLimiter(0),
+                  prices=PriceTable.load(), sleep=lambda s: None, log=lambda line: None)
+    with pytest.raises(APIFailure):
+        meter.call(provider="gemini", model="m", stage="sql", system="s", user="u", params={}, live=live)
+    assert len(calls) == 1
+    current_recorder.set(None)

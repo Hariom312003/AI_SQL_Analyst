@@ -46,6 +46,8 @@ class AdapterError(RuntimeError):
 
 
 class Adapter:
+    drain_s = 0.0  # how long to wait for an abandoned case's open request to end
+
     def __init__(self, *, database_url: str, async_database_url: str, chroma_dir: Path,
                  provider: str, model: str):
         if provider not in _KEY_VARIABLE:
@@ -179,6 +181,7 @@ class Adapter:
             raise AdapterError("the app fell back to its fake LLM; refusing to evaluate that")
 
         meter = meter_factory(offline=offline, secrets=(key,) if key else ())
+        self.drain_s = meter.request_timeout_s + 10
         _wrap_client(provider, self.provider_name, meter)
         _wrap_recording(execution_agent, validator_agent)
         _wrap_retrieval(workflow_module, meter)
@@ -206,6 +209,9 @@ class Adapter:
             thread.join(0.05)
             if thread.is_alive() and time.perf_counter() - started - recorder.wait_s > timeout_s:
                 recorder.abandoned = True
+                if recorder.in_flight:  # the model was too slow: not the agent's mistake
+                    recorder.api_error = f"no reply from the model within the {timeout_s:g}s case limit"
+                thread.join(self.drain_s)  # don't start the next case while a request is open
                 return AgentOutput(
                     timed_out=True, executed_sql=list(recorder.executed_sql),
                     rejected_sql=list(recorder.rejected_sql),
@@ -291,11 +297,15 @@ def _wrap_client(provider, provider_name: str, meter: Meter) -> None:
     real = provider._client  # the SDK client the provider already built
 
     if provider_name == "gemini":
+        from google.genai import types
+
         def generate_content(*, model, contents, config=None):
             system = str(getattr(config, "system_instruction", "") or "")
 
             def live() -> LLMResult:
-                response = real.models.generate_content(model=model, contents=contents, config=config)
+                timed = config.model_copy(update={"http_options": types.HttpOptions(
+                    timeout=int(meter.request_timeout_s * 1000))})  # the SDK default is no limit
+                response = real.models.generate_content(model=model, contents=contents, config=timed)
                 usage = response.usage_metadata
                 return LLMResult(
                     text=response.text or "",
@@ -317,7 +327,8 @@ def _wrap_client(provider, provider_name: str, meter: Meter) -> None:
 
     def create(*, model, max_tokens, system, messages):
         def live() -> LLMResult:
-            response = real.messages.create(model=model, max_tokens=max_tokens, system=system, messages=messages)
+            response = real.messages.create(model=model, max_tokens=max_tokens, system=system, messages=messages,
+                                            timeout=meter.request_timeout_s)
             usage = response.usage
             return LLMResult(
                 text="".join(b.text for b in response.content if b.type == "text"),

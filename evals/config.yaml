@@ -10,15 +10,19 @@ database:
 llm:
   provider: gemini            # gemini | anthropic      Env: EVAL_PROVIDER
   model:
-    gemini: gemini-3.8-flash  # Env: EVAL_MODEL overrides whichever provider is used
+    # Flash-Lite because of the free tier: on 29 Dec 2026 gemini-3.8-flash allowed
+    # 20 requests a day, and one full run needs about 260.
+    gemini: gemini-3.5-flash-lite  # Env: EVAL_MODEL overrides whichever provider is used
     anthropic: claude-sonnet-5
   # Requests per minute. Free-tier limits differ per project: check
   # https://aistudio.google.com/rate-limit and raise this if you can. Env: EVAL_RPM
-  rpm: 5
+  rpm: 12
   max_retries: 5
 
 run:
-  case_timeout_s: 120         # active time; waiting for rate limits is not counted
+  case_timeout_s: 600         # active time; waiting for rate limits is not counted.
+                              # Reached while waiting for the model = API error, not a fail.
+  request_timeout_s: 180      # one API request; a timeout is retried like other API errors
   max_usd: 2.00               # stop when live list-price spend reaches this. Env: EVAL_MAX_USD
 
 gate:

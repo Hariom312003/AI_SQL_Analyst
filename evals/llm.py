@@ -11,6 +11,7 @@ import json
 import random
 import re
 import sqlite3
+import sys
 import threading
 import time
 from contextvars import ContextVar
@@ -55,6 +56,7 @@ class Recorder:
     api_error: str | None = None
     failed_keys: set = field(default_factory=set)
     abandoned: bool = False  # set when the case timed out; blocks further calls
+    in_flight: bool = False  # a request is waiting for the model right now
     seen: dict = field(default_factory=dict)  # request -> times served in this case
     cache_keys: list = field(default_factory=list)  # every cache entry this case used
 
@@ -204,7 +206,10 @@ class Meter:
         secrets: tuple[str, ...] = (),
         sleep: Callable[[float], None] = time.sleep,
         offline: bool = False,
+        request_timeout_s: float = 180.0,
+        log: Callable[[str], None] = lambda line: print(line, file=sys.stderr, flush=True),
     ):
+        self.request_timeout_s, self.log = request_timeout_s, log
         self.cache, self.limiter, self.prices = cache, limiter, prices
         self.offline = offline  # no API key: cached responses only
         self.read_cache, self.max_retries, self.max_usd = read_cache, max_retries, max_usd
@@ -274,13 +279,19 @@ class Meter:
             raise self.stop
 
         for attempt in range(self.max_retries + 1):
+            if recorder.abandoned:  # don't spend quota on a case nobody is waiting for
+                raise APIFailure("case abandoned after timeout")
             self._pause(self.limiter.reserve(), recorder)
             begin = time.perf_counter()
+            recorder.in_flight = True
             try:
                 result = live()
             except Exception as exc:  # noqa: BLE001 - classified below
+                recorder.in_flight = False
                 kind = classify_error(exc)
                 message = self.redact(f"{type(exc).__name__}: {exc}")[:500]
+                self.log(f"  api: {stage} request failed after {time.perf_counter() - begin:.0f}s "
+                         f"(attempt {attempt + 1}): {message[:200]}")
                 if kind == "other":
                     raise
                 if kind in ("fatal", "quota"):
@@ -295,7 +306,10 @@ class Meter:
                 recorder.api_error = message
                 recorder.failed_keys.add(key)
                 raise APIFailure(message) from None
+            recorder.in_flight = False
             result.latency_s = time.perf_counter() - begin
+            if result.latency_s > 30:
+                self.log(f"  api: {stage} reply took {result.latency_s:.0f}s")
             if result.text:  # an empty answer may be a glitch; never pin it
                 self.cache.put(key, result)
             self.spend_usd += self._record(stage, model, result, cached=False, key=key)

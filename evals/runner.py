@@ -156,7 +156,7 @@ def run(cases: list[Case], settings: Settings, options: RunOptions, log=print) -
         def meter_factory(**extra) -> Meter:
             meter = Meter(cache=cache, limiter=RateLimiter(settings.rpm), prices=prices,
                           read_cache=options.read_cache, max_retries=settings.max_retries,
-                          max_usd=settings.max_usd, **extra)
+                          max_usd=settings.max_usd, request_timeout_s=settings.request_timeout_s, **extra)
             meter.spend_usd = sum(r.get("live_cost_usd", 0.0) for r in done.values())
             return meter
 
