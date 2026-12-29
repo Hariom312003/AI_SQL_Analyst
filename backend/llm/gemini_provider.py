@@ -16,12 +16,14 @@ nothing else in this file needs to change either way.
 """
 from __future__ import annotations
 
+import time
+
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from loguru import logger
 
 from backend.config import get_settings
-from backend.llm.base import LLMProvider, sql_from_reply
+from backend.llm.base import LLMProvider, ModelTimeout, sql_from_reply
 from backend.llm.json_utils import extract_json
 from backend.prompts.explanation_prompts import (
     EXPLANATION_SYSTEM_PROMPT,
@@ -41,6 +43,13 @@ from backend.prompts.sql_prompts import (
 settings = get_settings()
 
 
+def _timed_out(exc: Exception) -> bool:
+    # Our own limit (the SDK may use httpx or httpx2, so match by name), or the
+    # server giving up at the deadline we sent it (504).
+    by_us = any(cls.__name__ == "TimeoutException" for cls in type(exc).__mro__)
+    return by_us or (isinstance(exc, errors.APIError) and exc.code == 504)
+
+
 class GeminiProvider(LLMProvider):
     def __init__(self, api_key: str | None = None, model: str | None = None):
         key = api_key or settings.gemini_api_key
@@ -50,20 +59,28 @@ class GeminiProvider(LLMProvider):
                 "from https://aistudio.google.com/app/apikey and set it in .env, "
                 "or set LLM_PROVIDER=fake / LLM_PROVIDER=anthropic instead."
             )
-        self._client = genai.Client(api_key=key)
+        # The SDK waits forever by default.
+        self._client = genai.Client(
+            api_key=key, http_options=types.HttpOptions(timeout=settings.llm_timeout_seconds * 1000)
+        )
         self._model = model or settings.gemini_model
 
     def _complete(self, system: str, user: str) -> str:
         last_exc: Exception | None = None
         for attempt in range(settings.llm_max_retries + 1):
+            started = time.perf_counter()
             try:
                 response = self._client.models.generate_content(
                     model=self._model,
                     contents=user,
                     config=types.GenerateContentConfig(system_instruction=system, temperature=0.1),
                 )
+                logger.info("{} replied in {:.1f}s", self._model, time.perf_counter() - started)
                 return response.text or ""
             except Exception as exc:  # noqa: BLE001 - broad on purpose, we retry any failure
+                if _timed_out(exc):  # trying again would only double the wait
+                    logger.warning("{} gave no reply after {:.1f}s", self._model, time.perf_counter() - started)
+                    raise ModelTimeout(f"no reply from {self._model}") from exc
                 last_exc = exc
                 logger.warning("Gemini call failed (attempt {}): {}", attempt + 1, exc)
         assert last_exc is not None

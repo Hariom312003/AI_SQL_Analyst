@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +26,7 @@ from backend.database.models import (
 )
 from backend.database.postgres import get_db, sync_engine
 from backend.exceptions import DatasetNotFoundError, IngestionError
+from backend.llm.base import ModelTimeout
 from backend.profiling.profiler import profile_dataframe
 from backend.rag.retriever import rebuild_schema_index
 from backend.schemas import (
@@ -136,6 +138,25 @@ async def get_preview(dataset_id: uuid.UUID, db: AsyncSession = Depends(get_db))
     return {"dataset_id": dataset_id, "rows": rows}
 
 
+@router.get("/datasets/{dataset_id}/columns/{column_name}/values")
+async def get_column_values(dataset_id: uuid.UUID, column_name: str, db: AsyncSession = Depends(get_db)):
+    """Every non-empty value of one column, for charts that must not be drawn from a preview."""
+    dataset = (await db.execute(select(Dataset).where(Dataset.id == dataset_id))).scalar_one_or_none()
+    if not dataset:
+        raise DatasetNotFoundError(f"Dataset {dataset_id} not found.")
+    known = (
+        await db.execute(
+            select(DatasetColumn.column_name).where(
+                DatasetColumn.dataset_id == dataset_id, DatasetColumn.column_name == column_name
+            )
+        )
+    ).scalar_one_or_none()
+    if not known:
+        raise HTTPException(404, f"Column '{column_name}' not found on this dataset.")
+    df = pd.read_sql_table(dataset.table_name, con=sync_engine, columns=[column_name])
+    return {"values": df[column_name].dropna().tolist()}
+
+
 @router.delete("/datasets/{dataset_id}")
 async def delete_dataset(dataset_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     from sqlalchemy import text
@@ -212,7 +233,10 @@ async def ask(
     initial_state = {"question": payload.question, "history": history, "conversation_id": str(conversation_id)}
 
     try:
-        final_state = workflow.invoke(initial_state)
+        # In a worker thread, so a slow model reply does not freeze every other request.
+        final_state = await run_in_threadpool(workflow.invoke, initial_state)
+    except ModelTimeout as exc:
+        raise HTTPException(504, "The AI model took too long to answer. Please try again.") from exc
     except Exception as exc:
         raise HTTPException(500, f"Agent workflow failed: {exc}") from exc
 

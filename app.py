@@ -152,13 +152,17 @@ if "navigation" not in st.session_state:
     st.session_state.navigation = "🏠 Dashboard"
 
 # ------------------------------------------------------- Helper API Functions --
-def get_datasets():
+def fetch_datasets():
+    """The saved datasets, or None when the backend could not be asked."""
     try:
         r = requests.get(f"{API_BASE}/datasets", timeout=15)
         r.raise_for_status()
         return r.json()
-    except Exception as exc:
-        return []
+    except Exception:
+        return None
+
+def get_datasets():
+    return fetch_datasets() or []
 
 def delete_dataset(dataset_id):
     try:
@@ -173,6 +177,14 @@ def get_preview(dataset_id):
         r = requests.get(f"{API_BASE}/datasets/{dataset_id}/preview", timeout=15)
         r.raise_for_status()
         return r.json().get("rows", [])
+    except Exception:
+        return []
+
+def get_column_values(dataset_id, column_name):
+    try:
+        r = requests.get(f"{API_BASE}/datasets/{dataset_id}/columns/{column_name}/values", timeout=30)
+        r.raise_for_status()
+        return r.json().get("values", [])
     except Exception:
         return []
 
@@ -191,8 +203,8 @@ def upload_dataset_file(file_name, file_bytes):
 
 # ---------------------------------------------------- Default Dataset Loader --
 def auto_load_default():
-    datasets = get_datasets()
-    if not datasets:
+    # Only into a database known to be empty: a busy or starting server is not an empty one.
+    if fetch_datasets() == []:
         # Load examples/orders_demo.csv
         base_dir = os.path.dirname(os.path.abspath(__file__))
         default_csv = os.path.join(base_dir, "examples", "orders_demo.csv")
@@ -255,53 +267,29 @@ if st.session_state.navigation == "🏠 Dashboard":
         
         # Load Dashboard API
         try:
-            r = requests.get(f"{API_BASE}/datasets/{ds['id']}/dashboard", timeout=15)
+            r = requests.get(f"{API_BASE}/datasets/{ds['id']}/dashboard", timeout=30)
             r.raise_for_status()
             spec = r.json()
         except Exception:
             spec = {"kpi_cards": [], "charts": []}
+            st.warning("Couldn't load the dashboard figures. Reload the page in a moment.")
 
-        # Build dynamic executive metrics
-        # If dataset is orders_demo, we can compute specific ones or fallback
-        rows = get_preview(ds["id"])
-        df = pd.DataFrame(rows)
-        
         # Top KPI Cards
         st.subheader("Key Performance Indicators")
         col1, col2, col3, col4, col5 = st.columns(5)
-        
-        # Inferred sales metrics logic
-        rev_val = "-"
-        orders_val = len(df) if not df.empty else ds["row_count"]
-        cust_val = "-"
-        profit_val = "-"
-        aov_val = "-"
 
-        if not df.empty:
-            cols_lower = {c.lower(): c for c in df.columns}
-            # Revenue
-            rev_col = cols_lower.get("total_price") or cols_lower.get("sales") or cols_lower.get("revenue")
-            if rev_col:
-                total_rev = df[rev_col].sum()
-                rev_val = f"${total_rev:,.2f}"
-                # Profit fallback
-                profit_val = f"${(total_rev * 0.15):,.2f}"
-                if "profit" in cols_lower:
-                    profit_val = f"${df[df.columns[cols_lower.get('profit')]].sum():,.2f}"
-            
-            # Customers
-            cust_col = cols_lower.get("customer") or cols_lower.get("customer_id") or cols_lower.get("user")
-            if cust_col:
-                cust_val = f"{df[cust_col].nunique()}"
-            
-            # Orders
-            ord_col = cols_lower.get("order_id") or cols_lower.get("id")
-            if ord_col:
-                orders_val = df[ord_col].nunique()
-            
-            # AOV
-            if rev_col and orders_val:
-                aov_val = f"${(df[rev_col].sum() / orders_val):,.2f}"
+        # The server works these out from every row (the preview holds only 20).
+        summary = spec.get("sales_summary") or {}
+
+        def shown(key, template="{}"):
+            value = summary.get(key)
+            return "-" if value is None else template.format(value)
+
+        rev_val = shown("revenue", "${:,.2f}")
+        orders_val = shown("orders")
+        cust_val = shown("customers")
+        profit_val = shown("profit", "${:,.2f}")
+        aov_val = shown("aov", "${:,.2f}")
 
         col1.metric("Revenue (Est)", rev_val)
         col2.metric("Orders Invoiced", orders_val)
@@ -383,7 +371,10 @@ elif st.session_state.navigation == "💬 AI Chat":
                         payload["conversation_id"] = st.session_state.conversation_id
                     
                     status_box.update(label="Generating & validating SQL queries...", state="running")
-                    r = requests.post(f"{API_BASE}/chat/ask", json=payload, timeout=60)
+                    # A question takes several model calls, each with its own limit on the server.
+                    r = requests.post(f"{API_BASE}/chat/ask", json=payload, timeout=200)
+                    if r.status_code == 504:
+                        raise RuntimeError(r.json().get("detail", "The AI model took too long to answer."))
                     r.raise_for_status()
                     data = r.json()
                     st.session_state.conversation_id = data["conversation_id"]
@@ -649,12 +640,11 @@ elif st.session_state.navigation == "📈 Analytics Dashboard":
                 st.subheader("Numeric Distribution Visualizer")
                 selected_dist_col = st.selectbox("Select numeric column to view distribution", numeric_cols)
                 
-                rows = get_preview(ds["id"])
-                if rows:
-                    dist_df = pd.DataFrame(rows)
-                    if selected_dist_col in dist_df.columns:
-                        fig_dist = px.histogram(dist_df, x=selected_dist_col, title=f"Distribution of {selected_dist_col}", marginal="box")
-                        st.plotly_chart(fig_dist, use_container_width=True)
+                values = get_column_values(ds["id"], selected_dist_col)
+                if values:
+                    dist_df = pd.DataFrame({selected_dist_col: values})
+                    fig_dist = px.histogram(dist_df, x=selected_dist_col, title=f"Distribution of {selected_dist_col}", marginal="box")
+                    st.plotly_chart(fig_dist, use_container_width=True)
 
             # Correlation Heatmap matrix
             correlations = profile.get("correlations", {})

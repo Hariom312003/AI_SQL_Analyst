@@ -12,6 +12,10 @@ class CannotAnswer(Exception):
     """No query can honestly answer this. The message is meant for the user."""
 
 
+class ModelTimeout(Exception):
+    """The model did not reply within the time limit."""
+
+
 def sql_from_reply(reply: dict) -> str:
     if reply.get("sql"):
         return reply["sql"]

@@ -10,6 +10,8 @@ internally consistent without the complexity of an online vocabulary.
 """
 from __future__ import annotations
 
+import threading
+
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 from loguru import logger
@@ -21,6 +23,8 @@ from backend.rag.schema_loader import SchemaDocument, load_schema_documents
 settings = get_settings()
 _COLLECTION_NAME = "schema_knowledge_base"
 MAX_TABLES = 5  # the prompt gets every column of at most this many tables
+# A rebuild deletes and refills the index; chats running in other threads must not see it half done.
+_INDEX_LOCK = threading.RLock()
 
 
 def _get_client() -> chromadb.ClientAPI:
@@ -31,6 +35,11 @@ def _get_client() -> chromadb.ClientAPI:
 
 
 def rebuild_schema_index(documents: list[SchemaDocument] | None = None) -> int:
+    with _INDEX_LOCK:
+        return _rebuild(documents)
+
+
+def _rebuild(documents: list[SchemaDocument] | None) -> int:
     documents = documents if documents is not None else load_schema_documents()
     client = _get_client()
     try:
@@ -59,6 +68,11 @@ def rebuild_schema_index(documents: list[SchemaDocument] | None = None) -> int:
 
 
 def retrieve_schema_context(question: str, max_tables: int = MAX_TABLES) -> list[dict]:
+    with _INDEX_LOCK:
+        return _retrieve(question, max_tables)
+
+
+def _retrieve(question: str, max_tables: int) -> list[dict]:
     """Similarity picks the tables; the model then sees all of their columns.
 
     Keeping only the best-matching column lines left out columns the query
