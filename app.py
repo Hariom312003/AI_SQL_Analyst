@@ -388,7 +388,8 @@ elif st.session_state.navigation == "💬 AI Chat":
                     data = r.json()
                     st.session_state.conversation_id = data["conversation_id"]
 
-                    status_box.update(label="SQL validated successfully. Executing and visualizing...", state="complete")
+                    status_box.update(label="SQL validated successfully. Executing and visualizing..." if data["sql"]
+                                      else "Answered without running a query.", state="complete")
                     time.sleep(0.2)
                     status_box.update(expanded=False)
 
@@ -396,8 +397,9 @@ elif st.session_state.navigation == "💬 AI Chat":
                     st.markdown(f"<div class='chat-bubble-assistant'>{data['explanation']}</div>", unsafe_allow_html=True)
                     
                     # Show expandable generated SQL
-                    with st.expander("🛠️ Generated SQL Query"):
-                        st.code(data["sql"], language="sql")
+                    if data["sql"]:
+                        with st.expander("🛠️ Generated SQL Query"):
+                            st.code(data["sql"], language="sql")
 
                     # Draw Plotly Figure
                     if data.get("plotly_figure"):

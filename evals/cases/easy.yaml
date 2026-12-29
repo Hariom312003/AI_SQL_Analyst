@@ -1,0 +1,63 @@
+# Single table, simple filters and aggregations.
+# {orders} {customers} {products} are replaced with the real table names.
+- id: easy-01
+  question: How many orders are there in total?
+  gold_sql: SELECT COUNT(*) FROM {orders}
+- id: easy-02
+  question: What is the total revenue across all orders?
+  gold_sql: SELECT SUM(total_price) FROM {orders}
+- id: easy-03
+  question: How many units were sold in total?
+  gold_sql: SELECT SUM(quantity) FROM {orders}
+- id: easy-04
+  question: What is the average total price per order?
+  gold_sql: SELECT AVG(total_price) FROM {orders}
+- id: easy-05
+  question: List each product category once.
+  gold_sql: SELECT DISTINCT category FROM {orders}
+- id: easy-06
+  question: How many orders came from the North region?
+  gold_sql: SELECT COUNT(*) FROM {orders} WHERE region = 'North'
+- id: easy-07
+  question: How many orders have a quantity greater than 3?
+  gold_sql: SELECT COUNT(*) FROM {orders} WHERE quantity > 3
+- id: easy-08
+  question: What is the total revenue from the Electronics category?
+  gold_sql: SELECT SUM(total_price) FROM {orders} WHERE category = 'Electronics'
+- id: easy-09
+  question: What is the highest unit price of any Laptop order?
+  gold_sql: SELECT MAX(unit_price) FROM {orders} WHERE product = 'Laptop'
+- id: easy-10
+  question: What is the lowest unit price at which a Monitor was sold?
+  gold_sql: SELECT MIN(unit_price) FROM {orders} WHERE product = 'Monitor'
+- id: easy-11
+  question: How many different customers have placed at least one order in the West region?
+  gold_sql: SELECT COUNT(DISTINCT customer_name) FROM {orders} WHERE region = 'West'
+- id: easy-12
+  question: How many units of Headphones were sold in total?
+  gold_sql: SELECT SUM(quantity) FROM {orders} WHERE product = 'Headphones'
+- id: easy-13
+  question: Which order has the highest total price? Give its order ID and total price.
+  gold_sql: SELECT order_id, total_price FROM {orders} ORDER BY total_price DESC LIMIT 1
+- id: easy-14
+  question: How many orders were placed in December 2025?
+  gold_sql: SELECT COUNT(*) FROM {orders} WHERE order_date >= '2025-12-01' AND order_date < '2026-01-01'
+- id: easy-15
+  question: How many orders have a total price of more than 1000?
+  gold_sql: SELECT COUNT(*) FROM {orders} WHERE total_price > 1000
+- id: easy-16
+  question: What is the average quantity per order in the South region?
+  gold_sql: SELECT AVG(quantity) FROM {orders} WHERE region = 'South'
+- id: easy-17
+  question: Show the 5 orders with the highest total price, largest first, with order ID and total price.
+  gold_sql: SELECT order_id, total_price FROM {orders} ORDER BY total_price DESC LIMIT 5
+  ordered: true
+- id: easy-18
+  question: What is the total revenue from the East region?
+  gold_sql: SELECT SUM(total_price) FROM {orders} WHERE region = 'East'
+- id: easy-19
+  question: How many orders are for Furniture products?
+  gold_sql: SELECT COUNT(*) FROM {orders} WHERE category = 'Furniture'
+- id: easy-20
+  question: On what date did Customer 3 place their first order?
+  gold_sql: SELECT MIN(order_date) FROM {orders} WHERE customer_name = 'Customer 3'

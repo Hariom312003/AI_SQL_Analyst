@@ -1,0 +1,11 @@
+product,supplier,unit_cost,launch_date,warranty_months,stock_quantity
+Laptop,Globex,700.00,2023-03-01,24,40
+Monitor,Globex,150.00,2022-07-15,36,75
+Keyboard,Initech,28.00,2021-05-20,12,210
+Mouse,Initech,9.50,2021-05-20,12,340
+Webcam,Initech,32.00,2022-02-10,12,120
+Headphones,Umbrella,48.00,2023-08-05,24,95
+Desk Chair,Acme,90.00,2021-11-30,36,60
+Standing Desk,Acme,210.00,2024-01-12,60,25
+Notebook,Wonka,1.40,2021-01-04,0,900
+Pen Pack,Wonka,3.10,2021-01-04,0,650

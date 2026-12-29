@@ -1,0 +1,19 @@
+# List prices in USD per 1 million tokens. "output" includes thinking tokens.
+# The report shows list-price cost even when a free tier was used.
+# Re-check these pages before trusting cost numbers, then update checked_on.
+checked_on: "2026-12-29"
+sources:
+  gemini: https://ai.google.dev/gemini-api/docs/pricing
+  anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+
+models:
+  gemini-3.8-flash:
+    - {from: "2026-01-01", input: 0.75, output: 3.75}   # introductory rate
+    - {from: "2027-01-01", input: 1.50, output: 7.50}
+  gemini-3.6-flash:
+    - {from: "2026-01-01", input: 0.75, output: 3.75}
+    - {from: "2027-01-01", input: 1.50, output: 7.50}
+  gemini-3.5-flash-lite:
+    - {from: "2026-01-01", input: 0.30, output: 2.50}
+  claude-sonnet-5:
+    - {from: "2026-01-01", input: 2.00, output: 10.00}

@@ -1,0 +1,115 @@
+# Joins and grouping. Two cases are conversational follow-ups.
+- id: medium-01
+  question: What is the total revenue for each region?
+  gold_sql: SELECT region, SUM(total_price) FROM {orders} GROUP BY region
+- id: medium-02
+  question: How many orders are there in each product category?
+  gold_sql: SELECT category, COUNT(*) FROM {orders} GROUP BY category
+- id: medium-03
+  question: Show the total revenue for each product, highest first.
+  gold_sql: SELECT product, SUM(total_price) AS revenue FROM {orders} GROUP BY product ORDER BY revenue DESC
+  ordered: true
+- id: medium-04
+  question: What is the average order total for each customer segment?
+  gold_sql: >
+    SELECT c.segment, AVG(o.total_price) FROM {orders} o
+    JOIN {customers} c ON o.customer_name = c.customer_name GROUP BY c.segment
+- id: medium-05
+  question: What is the total revenue for each customer segment?
+  gold_sql: >
+    SELECT c.segment, SUM(o.total_price) FROM {orders} o
+    JOIN {customers} c ON o.customer_name = c.customer_name GROUP BY c.segment
+- id: medium-06
+  question: Who are the top 3 customers by total spending? Show each customer's name, city and total spend, highest first.
+  gold_sql: >
+    SELECT o.customer_name, c.city, SUM(o.total_price) AS spend FROM {orders} o
+    JOIN {customers} c ON o.customer_name = c.customer_name
+    GROUP BY o.customer_name, c.city ORDER BY spend DESC LIMIT 3
+  ordered: true
+- id: medium-07
+  question: What is the total profit for each product category? Profit is total price minus quantity times unit cost.
+  gold_sql: >
+    SELECT o.category, SUM(o.total_price - o.quantity * p.unit_cost) FROM {orders} o
+    JOIN {products} p ON o.product = p.product GROUP BY o.category
+- id: medium-08
+  question: What is the total revenue for each supplier?
+  gold_sql: >
+    SELECT p.supplier, SUM(o.total_price) FROM {orders} o
+    JOIN {products} p ON o.product = p.product GROUP BY p.supplier
+- id: medium-09
+  question: How many orders were placed by customers in the Gold loyalty tier?
+  gold_sql: >
+    SELECT COUNT(*) FROM {orders} o JOIN {customers} c ON o.customer_name = c.customer_name
+    WHERE c.loyalty_tier = 'Gold'
+- id: medium-10
+  question: Which supplier's products sold the most units? Give the supplier name.
+  gold_sql: >
+    SELECT p.supplier FROM {orders} o JOIN {products} p ON o.product = p.product
+    GROUP BY p.supplier ORDER BY SUM(o.quantity) DESC LIMIT 1
+- id: medium-11
+  question: For each region, how many different customers placed orders?
+  gold_sql: SELECT region, COUNT(DISTINCT customer_name) FROM {orders} GROUP BY region
+- id: medium-12
+  question: Which products have total revenue above 10000? Show each product and its revenue.
+  gold_sql: SELECT product, SUM(total_price) FROM {orders} GROUP BY product HAVING SUM(total_price) > 10000
+- id: medium-13
+  question: What is the average unit price for each category?
+  gold_sql: SELECT category, AVG(unit_price) FROM {orders} GROUP BY category
+- id: medium-14
+  question: Which customers placed more than 22 orders? Show each name and order count.
+  gold_sql: SELECT customer_name, COUNT(*) FROM {orders} GROUP BY customer_name HAVING COUNT(*) > 22
+- id: medium-15
+  question: What is the total revenue for each combination of region and category?
+  gold_sql: SELECT region, category, SUM(total_price) FROM {orders} GROUP BY region, category
+- id: medium-16
+  question: What is the total revenue from customers who live in Mumbai?
+  gold_sql: >
+    SELECT SUM(o.total_price) FROM {orders} o JOIN {customers} c ON o.customer_name = c.customer_name
+    WHERE c.city = 'Mumbai'
+- id: medium-17
+  question: How many units have Corporate customers bought in total?
+  gold_sql: >
+    SELECT SUM(o.quantity) FROM {orders} o JOIN {customers} c ON o.customer_name = c.customer_name
+    WHERE c.segment = 'Corporate'
+- id: medium-18
+  question: How many orders have customers in each loyalty tier placed?
+  gold_sql: >
+    SELECT c.loyalty_tier, COUNT(*) FROM {orders} o
+    JOIN {customers} c ON o.customer_name = c.customer_name GROUP BY c.loyalty_tier
+- id: medium-19
+  question: Customers from which city generate the most revenue? Give the city and its revenue.
+  gold_sql: >
+    SELECT c.city, SUM(o.total_price) AS revenue FROM {orders} o
+    JOIN {customers} c ON o.customer_name = c.customer_name
+    GROUP BY c.city ORDER BY revenue DESC LIMIT 1
+- id: medium-20
+  question: Show the total profit for each product, highest first. Profit is total price minus quantity times unit cost.
+  gold_sql: >
+    SELECT o.product, SUM(o.total_price - o.quantity * p.unit_cost) AS profit FROM {orders} o
+    JOIN {products} p ON o.product = p.product GROUP BY o.product ORDER BY profit DESC
+  ordered: true
+- id: medium-21
+  question: What is the average order total for products that have a warranty of at least 24 months?
+  gold_sql: >
+    SELECT AVG(o.total_price) FROM {orders} o JOIN {products} p ON o.product = p.product
+    WHERE p.warranty_months >= 24
+- id: medium-22
+  question: For Home Office customers only, how many orders are there in each product category?
+  gold_sql: >
+    SELECT o.category, COUNT(*) FROM {orders} o JOIN {customers} c ON o.customer_name = c.customer_name
+    WHERE c.segment = 'Home Office' GROUP BY o.category
+- id: medium-23
+  question: Which product has the highest average order total? Give the product name.
+  gold_sql: SELECT product FROM {orders} GROUP BY product ORDER BY AVG(total_price) DESC LIMIT 1
+- id: medium-24
+  history:
+    - {role: user, content: "What is the total revenue for each region?"}
+    - {role: assistant, content: "East has the highest revenue, followed by North, South and West."}
+  question: Now show that for Electronics only.
+  gold_sql: SELECT region, SUM(total_price) FROM {orders} WHERE category = 'Electronics' GROUP BY region
+- id: medium-25
+  history:
+    - {role: user, content: "How many orders did Customer 3 place?"}
+    - {role: assistant, content: "Customer 3 placed 26 orders."}
+  question: And how much did they spend in total?
+  gold_sql: SELECT SUM(total_price) FROM {orders} WHERE customer_name = 'Customer 3'

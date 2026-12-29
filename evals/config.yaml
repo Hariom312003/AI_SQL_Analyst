@@ -1,0 +1,32 @@
+# Every value here can be overridden on the command line; the ones marked
+# EVAL_* can also be set as environment variables.
+
+database:
+  # A PostgreSQL server the harness may create and drop databases on.
+  # It only ever drops databases it created itself (named evalrun_*).
+  # Default matches docker-compose.yml. Env: EVAL_ADMIN_DATABASE_URL
+  admin_url: postgresql+psycopg2://sql_analyst:sql_analyst@localhost:5432/postgres
+
+llm:
+  provider: gemini            # gemini | anthropic      Env: EVAL_PROVIDER
+  model:
+    # Flash-Lite because of the free tier: on 29 Dec 2026 gemini-3.8-flash allowed
+    # 20 requests a day, and one full run needs about 260.
+    gemini: gemini-3.5-flash-lite  # Env: EVAL_MODEL overrides whichever provider is used
+    anthropic: claude-sonnet-5
+  # Requests per minute. Free-tier limits differ per project: check
+  # https://aistudio.google.com/rate-limit and raise this if you can. Env: EVAL_RPM
+  rpm: 12
+  max_retries: 5
+
+run:
+  case_timeout_s: 600         # active time; waiting for rate limits is not counted.
+                              # Reached while waiting for the model = API error, not a fail.
+  request_timeout_s: 180      # one API request; a timeout is retried like other API errors
+  max_usd: 2.00               # stop when live list-price spend reaches this. Env: EVAL_MAX_USD
+
+gate:
+  max_accuracy_drop_points: 3
+  max_cost_increase_pct: 20
+  max_p95_latency_increase_pct: 20
+  min_latency_increase_s: 0.5 # ignore p95 changes smaller than this (timer noise)

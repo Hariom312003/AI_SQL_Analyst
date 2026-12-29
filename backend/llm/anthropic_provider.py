@@ -11,7 +11,7 @@ from anthropic import Anthropic
 from loguru import logger
 
 from backend.config import get_settings
-from backend.llm.base import LLMProvider
+from backend.llm.base import LLMProvider, sql_from_reply
 from backend.llm.json_utils import extract_json
 from backend.prompts.explanation_prompts import (
     EXPLANATION_SYSTEM_PROMPT,
@@ -64,11 +64,11 @@ class AnthropicProvider(LLMProvider):
 
     def generate_sql(self, question: str, schema_context: list[dict]) -> str:
         user = build_sql_generation_user_prompt(question, schema_context)
-        return self._complete_json(SQL_GENERATION_SYSTEM_PROMPT, user)["sql"]
+        return sql_from_reply(self._complete_json(SQL_GENERATION_SYSTEM_PROMPT, user))
 
     def repair_sql(self, question: str, schema_context: list[dict], bad_sql: str, error: str) -> str:
         user = build_sql_repair_user_prompt(question, schema_context, bad_sql, error)
-        return self._complete_json(SQL_REPAIR_SYSTEM_PROMPT, user)["sql"]
+        return sql_from_reply(self._complete_json(SQL_REPAIR_SYSTEM_PROMPT, user))
 
     def explain_results(self, question: str, sql: str, columns: list[str], rows: list[dict]) -> str:
         user = build_explanation_user_prompt(question, sql, columns, rows)
