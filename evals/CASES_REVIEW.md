@@ -804,8 +804,6 @@ SELECT MAX(gap) FROM (SELECT order_date::date - LAG(order_date::date) OVER (ORDE
 | --- |
 | 46 |
 
-The agent's validator rejects this correct query: Unknown column referenced: 'gap'.
-
 ### hard-13
 
 **Question:** Which customers placed an order in January 2025 but none in December 2025?
