@@ -223,6 +223,8 @@ to 51.7%, overall success from 95.0% to 60.0%, and the build fails.
 * **CI typo** (fixed). `CI.yml` used `python-level` instead of `python-version`.
 * **Still open:** `test_raises_a_clear_error_without_an_api_key` fails when `.env`
   holds a key. Running `GEMINI_API_KEY= pytest` avoids it.
+* **Still open:** when the validator rejects a query even after repair, the app
+  still says "SQL validated successfully".
 
 ## Limitations
 
