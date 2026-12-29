@@ -4,8 +4,16 @@ figure rendering lives in backend/charts/plotly_chart.py -- kept separate so
 this agent stays a pure, easily-testable function of (columns, rows) -> spec."""
 from __future__ import annotations
 
+from decimal import Decimal
+
 from backend.agents.instrumentation import instrumented
 from backend.agents.state import AgentState
+
+
+def _plain(value):
+    """PostgreSQL returns exact numbers (a SUM or AVG of whole numbers, a ROUND)
+    as Decimal. The chart needs ordinary floats."""
+    return float(value) if isinstance(value, Decimal) else value
 
 
 def choose_chart(columns: list[str], rows: list[dict]) -> dict:
@@ -19,7 +27,7 @@ def choose_chart(columns: list[str], rows: list[dict]) -> dict:
         return {"type": "table", "columns": columns, "reason": "Single-row result."}
 
     dimension, metric = columns[0], columns[-1]
-    sample_metric = next((r[metric] for r in rows if r.get(metric) is not None), None)
+    sample_metric = next((_plain(r[metric]) for r in rows if r.get(metric) is not None), None)
 
     if not isinstance(sample_metric, (int, float)):
         return {"type": "table", "columns": columns, "reason": "No numeric metric detected."}
@@ -36,7 +44,7 @@ def choose_chart(columns: list[str], rows: list[dict]) -> dict:
         "type": chart_type,
         "x": dimension,
         "y": metric,
-        "data": [{dimension: r.get(dimension), metric: r.get(metric)} for r in rows],
+        "data": [{dimension: _plain(r.get(dimension)), metric: _plain(r.get(metric))} for r in rows],
     }
 
 
