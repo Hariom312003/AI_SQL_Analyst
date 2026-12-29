@@ -9,11 +9,12 @@ import asyncio
 import threading
 
 import httpx
+import pytest
 
 from backend.api.main import app
 from backend.api.routes import get_workflow
 from backend.database.postgres import get_db
-from backend.llm.base import ModelTimeout
+from backend.llm.base import ModelError, ModelTimeout
 
 
 class EmptySession:
@@ -86,12 +87,13 @@ def test_the_server_keeps_answering_while_a_question_is_being_worked_on():
     assert chat.json()["explanation"] == "done"
 
 
-def test_a_model_time_out_gives_a_plain_message():
-    class TimedOutWorkflow:
+@pytest.mark.parametrize("error, status", [(ModelTimeout("Too slow."), 504), (ModelError("Over the limit."), 502)])
+def test_a_model_failure_says_why(error, status):
+    class FailingWorkflow:
         def invoke(self, state):
-            raise ModelTimeout("no reply")
+            raise error
 
-    chat, _ = _ask(TimedOutWorkflow())
+    chat, _ = _ask(FailingWorkflow())
 
-    assert chat.status_code == 504
-    assert chat.json()["detail"] == "The AI model took too long to answer. Please try again."
+    assert chat.status_code == status
+    assert chat.json()["detail"] == str(error)

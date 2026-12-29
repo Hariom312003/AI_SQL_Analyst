@@ -7,12 +7,9 @@ Set LLM_PROVIDER=gemini and GEMINI_API_KEY in .env to use this. Get a free
 API key -- no credit card, no GCP project needed -- from Google AI Studio:
 https://aistudio.google.com/app/apikey
 
-Default model is gemini-2.5-flash: it's the stable, low-churn choice
-Google's own SDK docs use in examples. A newer gemini-3.5-flash exists with
-a more generous free-tier rate limit as of mid-2026 (roughly 15 req/min,
-1,500 req/day for Flash-tier models, though check Google's current quota
-page since this changes). Swap GEMINI_MODEL in .env if you want it --
-nothing else in this file needs to change either way.
+Default model is gemini-3.5-flash-lite: the one the eval scores in evals/ were
+measured with, and quick enough for chat. Set GEMINI_MODEL in .env to use
+another; nothing else in this file needs to change.
 """
 from __future__ import annotations
 
@@ -23,7 +20,7 @@ from google.genai import errors, types
 from loguru import logger
 
 from backend.config import get_settings
-from backend.llm.base import LLMProvider, ModelTimeout, sql_from_reply
+from backend.llm.base import LLMProvider, ModelError, ModelTimeout, sql_from_reply
 from backend.llm.json_utils import extract_json
 from backend.prompts.explanation_prompts import (
     EXPLANATION_SYSTEM_PROMPT,
@@ -41,6 +38,17 @@ from backend.prompts.sql_prompts import (
 )
 
 settings = get_settings()
+
+
+_REASONS = {  # what to tell the user, by HTTP status from Google
+    400: "rejected the request. Check the GEMINI_API_KEY and GEMINI_MODEL settings",
+    401: "rejected the API key. Check the GEMINI_API_KEY setting",
+    403: "rejected the API key. Check the GEMINI_API_KEY setting",
+    404: "is not available. Check the GEMINI_MODEL setting",
+    429: "has reached its usage limit. Try again later",
+    500: "had an error on Google's side. Try again in a moment",
+    503: "is overloaded right now. Try again in a moment",
+}
 
 
 def _timed_out(exc: Exception) -> bool:
@@ -80,10 +88,15 @@ class GeminiProvider(LLMProvider):
             except Exception as exc:  # noqa: BLE001 - broad on purpose, we retry any failure
                 if _timed_out(exc):  # trying again would only double the wait
                     logger.warning("{} gave no reply after {:.1f}s", self._model, time.perf_counter() - started)
-                    raise ModelTimeout(f"no reply from {self._model}") from exc
+                    raise ModelTimeout(f"The AI model ({self._model}) took too long to answer. Please try again.") from exc
                 last_exc = exc
                 logger.warning("Gemini call failed (attempt {}): {}", attempt + 1, exc)
+                if isinstance(exc, errors.ClientError):  # a 4xx: the same request would fail again
+                    break
         assert last_exc is not None
+        if isinstance(last_exc, errors.APIError):
+            reason = _REASONS.get(last_exc.code, f"returned error {last_exc.code}")
+            raise ModelError(f"The AI model ({self._model}) {reason}.") from last_exc
         raise last_exc
 
     def _complete_json(self, system: str, user: str) -> dict:

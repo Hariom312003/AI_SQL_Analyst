@@ -27,7 +27,7 @@ from backend.database.models import (
 from backend.database.postgres import get_db, sync_engine
 from backend.exceptions import DatasetNotFoundError, IngestionError
 from backend.launcher import code_version
-from backend.llm.base import ModelTimeout
+from backend.llm.base import ModelError, ModelTimeout
 from backend.profiling.profiler import profile_dataframe
 from backend.rag.retriever import rebuild_schema_index
 from backend.schemas import (
@@ -238,7 +238,9 @@ async def ask(
         # In a worker thread, so a slow model reply does not freeze every other request.
         final_state = await run_in_threadpool(workflow.invoke, initial_state)
     except ModelTimeout as exc:
-        raise HTTPException(504, "The AI model took too long to answer. Please try again.") from exc
+        raise HTTPException(504, str(exc)) from exc
+    except ModelError as exc:
+        raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(500, f"Agent workflow failed: {exc}") from exc
 

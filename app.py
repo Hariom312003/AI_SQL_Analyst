@@ -317,8 +317,8 @@ elif st.session_state.navigation == "💬 AI Chat":
                     status_box.update(label="Generating & validating SQL queries...", state="running")
                     # A question takes several model calls, each with its own limit on the server.
                     r = requests.post(f"{API_BASE}/chat/ask", json=payload, timeout=200)
-                    if r.status_code == 504:
-                        raise RuntimeError(r.json().get("detail", "The AI model took too long to answer."))
+                    if r.status_code in (502, 504):  # the AI model's side: the server says why
+                        raise RuntimeError(r.json().get("detail", "The AI model could not answer."))
                     r.raise_for_status()
                     data = r.json()
                     st.session_state.conversation_id = data["conversation_id"]
