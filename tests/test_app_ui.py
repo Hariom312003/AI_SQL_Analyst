@@ -55,8 +55,9 @@ def test_an_empty_database_still_gets_the_sample(monkeypatch):
     assert [c.args[0].rsplit("/", 2)[-2:] for c in post.call_args_list] == [["datasets", "upload"]]
 
 
-def test_the_dashboard_shows_the_servers_full_table_figures(monkeypatch):
-    summary = {"revenue": 198925.74, "profit": 29838.861, "customers": 25, "orders": 400, "aov": 497.31435}
+@pytest.mark.parametrize("profit, card", [(29838.861, {"Gross Profit": "$29,838.86"}), (None, {})])
+def test_the_dashboard_shows_the_servers_full_table_figures(monkeypatch, profit, card):
+    summary = {"revenue": 198925.74, "profit": profit, "customers": 25, "orders": 400, "aov": 497.31435}
     page, post = _run(monkeypatch, {
         "/datasets": [DATASET],
         "/dashboard": {"kpi_cards": [], "charts": [], "sales_summary": summary},
@@ -64,7 +65,7 @@ def test_the_dashboard_shows_the_servers_full_table_figures(monkeypatch):
 
     assert {m.label: m.value for m in page.metric} == {
         "Revenue (Est)": "$198,925.74", "Orders Invoiced": "400", "Unique Customers": "25",
-        "Gross Profit (Est)": "$29,838.86", "AOV": "$497.31",
+        "AOV": "$497.31", **card,
     }
     post.assert_not_called()
 
@@ -73,7 +74,7 @@ def test_the_dashboard_shows_the_servers_full_table_figures(monkeypatch):
 def test_a_dashboard_that_cannot_load_says_so_instead_of_guessing(monkeypatch, failure):
     page, _ = _run(monkeypatch, {"/datasets": [DATASET], "/dashboard": failure})
 
-    assert [m.value for m in page.metric] == ["-"] * 5
+    assert [m.value for m in page.metric] == ["-"] * 4
     assert "Couldn't load" in page.warning[0].value
 
 

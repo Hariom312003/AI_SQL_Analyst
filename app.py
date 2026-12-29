@@ -220,8 +220,6 @@ if st.session_state.navigation == "🏠 Dashboard":
 
         # Top KPI Cards
         st.subheader("Key Performance Indicators")
-        col1, col2, col3, col4, col5 = st.columns(5)
-
         # The server works these out from every row (the preview holds only 20).
         summary = spec.get("sales_summary") or {}
 
@@ -229,17 +227,16 @@ if st.session_state.navigation == "🏠 Dashboard":
             value = summary.get(key)
             return "-" if value is None else template.format(value)
 
-        rev_val = shown("revenue", "${:,.2f}")
-        orders_val = shown("orders")
-        cust_val = shown("customers")
-        profit_val = shown("profit", "${:,.2f}")
-        aov_val = shown("aov", "${:,.2f}")
-
-        col1.metric("Revenue (Est)", rev_val)
-        col2.metric("Orders Invoiced", orders_val)
-        col3.metric("Unique Customers", cust_val)
-        col4.metric("Gross Profit (Est)", profit_val)
-        col5.metric("AOV", aov_val)
+        cards = [
+            ("Revenue (Est)", shown("revenue", "${:,.2f}")),
+            ("Orders Invoiced", shown("orders")),
+            ("Unique Customers", shown("customers")),
+            ("AOV", shown("aov", "${:,.2f}")),
+        ]
+        if summary.get("profit") is not None:  # only when the data has a profit column
+            cards.insert(3, ("Gross Profit", shown("profit", "${:,.2f}")))
+        for column, (label, value) in zip(st.columns(len(cards)), cards):
+            column.metric(label, value)
 
         st.divider()
 

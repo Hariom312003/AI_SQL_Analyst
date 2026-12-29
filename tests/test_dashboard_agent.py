@@ -73,11 +73,11 @@ def test_headline_figures_use_every_row_not_just_the_first_twenty():
     assert summary["orders"] == 400
     assert summary["customers"] == 25
     assert summary["aov"] == 200.5
-    assert summary["profit"] == 80200.0 * 0.15
+    assert summary["profit"] is None  # no profit column, so no figure
     json.dumps(summary)  # plain Python numbers, so the API can send them
 
 
-def test_a_profit_column_is_used_instead_of_the_assumed_margin():
+def test_profit_comes_from_a_profit_column():
     df = _orders(30).assign(profit=2.0)
 
     assert sales_summary(df)["profit"] == 60.0
