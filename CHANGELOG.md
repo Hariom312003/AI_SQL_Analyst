@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Queries run in a read-only transaction, and writes hidden inside `WITH`, `SELECT INTO` and `FOR UPDATE` are rejected.
 - `UNION`, `INTERSECT` and `EXCEPT` queries are no longer rejected.
 - A query that fails the safety checks is reported as not run, instead of as validated.
+- The first page load after a quiet spell no longer fails: dropped database connections are replaced before use.
 
 ## [1.0.0] - 2026-07-14
 
