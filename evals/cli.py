@@ -53,7 +53,8 @@ def _parser() -> argparse.ArgumentParser:
     base.add_argument("run", nargs="?", default="latest")
 
     broken = commands.add_parser("prove-gate", help="break a temporary copy and check the gate fails")
-    broken.add_argument("--break", dest="break_name", default="row-cap", choices=["row-cap", "read-only"])
+    broken.add_argument("--break", dest="break_name", default="trim-rows",
+                        choices=["trim-rows", "row-cap", "read-only"])
 
     for sub in (run, rep, compare, check, base, broken):
         sub.add_argument("--out", type=Path, default=DEFAULT_OUT, help="runs directory")

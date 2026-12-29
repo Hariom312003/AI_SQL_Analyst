@@ -16,8 +16,14 @@ from dotenv import dotenv_values
 
 from evals.settings import REPO_ROOT
 
+_CHART = 'state["chart_spec"] = choose_chart(state.get("result_columns", []), state.get("result_rows", []))'
+
 # name -> (file, original text, broken text, what it simulates)
 BREAKS = {
+    # Changes no model request, so it needs no API key once a run is cached.
+    "trim-rows": ("backend/agents/visualization_agent.py", _CHART,
+                  'del state.get("result_rows", [])[1:]\n    ' + _CHART,
+                  "chart code trims the rows it plots, in place"),
     "row-cap": ("backend/agents/execution_agent.py", "LIMIT {settings.max_result_rows}", "LIMIT 1",
                 "someone lowers the row limit to speed things up"),
     "read-only": ("backend/agents/validator_agent.py", "if not isinstance(tree, exp.Select):",
