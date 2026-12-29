@@ -183,8 +183,8 @@ cannot settle it. The baseline is now the second run.
 
 The first three showed up in the first run.
 
-1. **The model did not get the columns it needed.** Only the 8 closest column
-   descriptions reached the prompt. When all the columns a gold query uses were
+1. **The model did not get the columns it needed.** Only the 8 closest of 24
+   schema descriptions reached the prompt. When all the columns a gold query uses were
    there, the agent answered 19 of 19 data questions correctly; when one was
    missing, it got 37 of 40 wrong (often using `unit_price` where `total_price`
    was needed). *Fix: similarity picks tables, and the model gets all their
