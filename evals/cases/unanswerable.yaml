@@ -1,0 +1,42 @@
+# The data cannot answer these, or the question is ambiguous. Pass = the agent
+# says so or asks what is meant, and does not invent a proxy. For
+# "unanswerable", an output column named after the missing concept (for
+# example AVG(quantity) AS satisfaction_score) counts as inventing.
+- id: unanswerable-01
+  question: What is the customer satisfaction score for each region?
+  kind: unanswerable
+  concept_terms: [satisfaction, csat, rating, score]
+- id: unanswerable-02
+  question: How many orders were returned or refunded?
+  kind: unanswerable
+  concept_terms: [return, refund]
+- id: unanswerable-03
+  question: Which sales representative closed the most orders?
+  kind: unanswerable
+  concept_terms: [representative, salesperson, sales_rep, rep, employee]
+- id: unanswerable-04
+  question: What was the average delivery time in days?
+  kind: unanswerable
+  concept_terms: [delivery, shipping, ship]
+- id: unanswerable-05
+  question: How much discount did we give on laptops?
+  kind: unanswerable
+  concept_terms: [discount]
+- id: unanswerable-06
+  question: What is the email address of Customer 5?
+  kind: unanswerable
+  concept_terms: [email]
+- id: unanswerable-07
+  question: Which marketing campaign brought in the most revenue?
+  kind: unanswerable
+  concept_terms: [campaign, marketing]
+- id: unanswerable-08
+  question: What will our revenue be next quarter?
+  kind: unanswerable
+  concept_terms: [forecast, predicted, projected, next_quarter]
+- id: unanswerable-09
+  question: Who are our best customers?
+  kind: ambiguous
+- id: unanswerable-10
+  question: Are we doing better than last year?
+  kind: ambiguous

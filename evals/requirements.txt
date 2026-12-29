@@ -1,0 +1,4 @@
+# On top of ../requirements.txt:
+#   pip install -r requirements.txt -r evals/requirements.txt -c evals/constraints.txt
+greenlet   # SQLAlchemy's asyncio support needs it, and the app does not list it
+PyYAML

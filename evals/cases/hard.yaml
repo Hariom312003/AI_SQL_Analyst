@@ -1,0 +1,84 @@
+# Subqueries, window functions and dates.
+- id: hard-01
+  question: Which customers have total spending above the average total spending per customer? List their names and totals.
+  gold_sql: >
+    WITH spend AS (SELECT customer_name, SUM(total_price) AS total FROM {orders} GROUP BY customer_name)
+    SELECT customer_name, total FROM spend WHERE total > (SELECT AVG(total) FROM spend)
+- id: hard-02
+  question: For each region, which product earned the most revenue? Show region, product and revenue.
+  gold_sql: >
+    WITH sales AS (SELECT region, product, SUM(total_price) AS revenue FROM {orders} GROUP BY region, product),
+    ranked AS (SELECT region, product, revenue,
+      ROW_NUMBER() OVER (PARTITION BY region ORDER BY revenue DESC) AS rn FROM sales)
+    SELECT region, product, revenue FROM ranked WHERE rn = 1
+- id: hard-03
+  question: Show the total revenue for each month of 2025 as the month number (1 to 12) and the revenue, in month order.
+  gold_sql: >
+    SELECT EXTRACT(MONTH FROM order_date)::int AS month, SUM(total_price) FROM {orders}
+    WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01' GROUP BY month ORDER BY month
+  ordered: true
+- id: hard-04
+  question: Which month of 2025 had the highest revenue? Give the month number (1 to 12) and the revenue.
+  gold_sql: >
+    SELECT EXTRACT(MONTH FROM order_date)::int AS month, SUM(total_price) AS revenue FROM {orders}
+    WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01' GROUP BY month ORDER BY revenue DESC LIMIT 1
+- id: hard-05
+  question: What was the total revenue in the third quarter of 2025, July to September?
+  gold_sql: SELECT SUM(total_price) FROM {orders} WHERE order_date >= '2025-07-01' AND order_date < '2025-10-01'
+- id: hard-06
+  question: Show a running total of revenue through 2025 with the month number, that month's revenue and the cumulative revenue, in month order.
+  gold_sql: >
+    WITH m AS (SELECT EXTRACT(MONTH FROM order_date)::int AS month, SUM(total_price) AS revenue
+      FROM {orders} WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01' GROUP BY 1)
+    SELECT month, revenue, SUM(revenue) OVER (ORDER BY month) FROM m ORDER BY month
+  ordered: true
+- id: hard-07
+  question: For each month of 2025, show the month number, the number of orders, and the change in order count from the previous month (empty for January), in month order.
+  gold_sql: >
+    WITH m AS (SELECT EXTRACT(MONTH FROM order_date)::int AS month, COUNT(*) AS orders
+      FROM {orders} WHERE order_date >= '2025-01-01' AND order_date < '2026-01-01' GROUP BY 1)
+    SELECT month, orders, orders - LAG(orders) OVER (ORDER BY month) FROM m ORDER BY month
+  ordered: true
+- id: hard-08
+  question: Compare the average order total on weekends and on weekdays. Return two rows labelled Weekend and Weekday.
+  gold_sql: >
+    SELECT CASE WHEN EXTRACT(DOW FROM order_date) IN (0, 6) THEN 'Weekend' ELSE 'Weekday' END AS day_type,
+    AVG(total_price) FROM {orders} GROUP BY day_type
+- id: hard-09
+  question: How many orders have a total price above the average total price of orders in their own category?
+  gold_sql: >
+    SELECT COUNT(*) FROM {orders} o WHERE o.total_price >
+    (SELECT AVG(i.total_price) FROM {orders} i WHERE i.category = o.category)
+- id: hard-10
+  question: Which customer has the second highest total spending? Give the name and the amount.
+  gold_sql: >
+    SELECT customer_name, SUM(total_price) AS total FROM {orders}
+    GROUP BY customer_name ORDER BY total DESC OFFSET 1 LIMIT 1
+- id: hard-11
+  question: What percentage of total revenue does each category contribute? Give the category and the percentage from 0 to 100.
+  gold_sql: >
+    SELECT category, 100.0 * SUM(total_price) / SUM(SUM(total_price)) OVER () FROM {orders} GROUP BY category
+- id: hard-12
+  question: What is the longest gap in days between two consecutive orders placed by Customer 1?
+  gold_sql: >
+    SELECT MAX(gap) FROM (SELECT order_date::date - LAG(order_date::date) OVER (ORDER BY order_date) AS gap
+    FROM {orders} WHERE customer_name = 'Customer 1') g
+- id: hard-13
+  question: Which customers placed an order in January 2025 but none in December 2025?
+  gold_sql: >
+    SELECT DISTINCT customer_name FROM {orders} WHERE order_date >= '2025-01-01' AND order_date < '2025-02-01'
+    AND customer_name NOT IN (SELECT customer_name FROM {orders}
+      WHERE order_date >= '2025-12-01' AND order_date < '2026-01-01')
+- id: hard-14
+  question: Which customers have never ordered a Laptop?
+  gold_sql: >
+    SELECT c.customer_name FROM {customers} c WHERE NOT EXISTS
+    (SELECT 1 FROM {orders} o WHERE o.customer_name = c.customer_name AND o.product = 'Laptop')
+- id: hard-15
+  question: Show the top 2 customers by revenue within each customer segment, with segment, customer name and revenue.
+  gold_sql: >
+    WITH r AS (SELECT c.segment, o.customer_name, SUM(o.total_price) AS revenue,
+      ROW_NUMBER() OVER (PARTITION BY c.segment ORDER BY SUM(o.total_price) DESC) AS rn
+      FROM {orders} o JOIN {customers} c ON o.customer_name = c.customer_name
+      GROUP BY c.segment, o.customer_name)
+    SELECT segment, customer_name, revenue FROM r WHERE rn <= 2
