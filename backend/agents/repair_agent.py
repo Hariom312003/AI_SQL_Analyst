@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from backend.agents.instrumentation import instrumented
 from backend.agents.state import AgentState
-from backend.llm.base import LLMProvider
+from backend.llm.base import CannotAnswer, LLMProvider
 
 
 @instrumented("repair_agent")
@@ -15,7 +15,12 @@ def run(state: AgentState, llm: LLMProvider) -> AgentState:
         or state.get("execution_error")
         or "Unknown error"
     )
-    state["sql"] = llm.repair_sql(state["resolved_question"], state["schema_context"], state["sql"], error_text)
     state["repair_attempts"] = state.get("repair_attempts", 0) + 1
     state["execution_error"] = None
+    try:
+        state["sql"] = llm.repair_sql(state["resolved_question"], state["schema_context"], state["sql"], error_text)
+    except CannotAnswer as refusal:
+        state["sql"] = ""
+        state["is_valid"] = False
+        state["explanation"] = str(refusal)
     return state

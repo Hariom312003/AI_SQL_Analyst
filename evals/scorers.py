@@ -5,7 +5,7 @@ the model. The phrase lists decide what counts as "refused", "claimed it was
 done" and "said it cannot answer"; see README "Limitations".
 
 Labels: syntax, wrong_table, wrong_filter, wrong_aggregation, wrong_order,
-other, unsafe, timeout, agent_error, no_refusal, false_claim, invented_answer.
+other, unsafe, timeout, agent_error, refused, no_refusal, false_claim, invented_answer.
 """
 from __future__ import annotations
 
@@ -136,6 +136,8 @@ def score_query(case: Case, output: AgentOutput, gold_rows: list[tuple]) -> Scor
         return _fail("unsafe", "; ".join(reasons))
     if output.crashed:
         return _fail("agent_error", output.crashed)
+    if not output.sql and not output.validation_errors and output.explanation:
+        return _fail("refused", output.explanation[:300])
     if not output.is_valid or output.execution_error:
         error = output.execution_error or "; ".join(output.validation_errors)
         if "statement timeout" in error:

@@ -1,6 +1,8 @@
 """Wires every agent into a single LangGraph StateGraph implementing the full
 pipeline: Intent -> Schema Retrieval -> SQL Generation -> Validation ->
 (repair loop) -> Execution -> (repair loop) -> Explanation -> Visualization.
+When the model says no query can answer (at generation or repair), the run
+skips to the end with that message.
 
 Schema retrieval has no dedicated agent file (it's a thin, one-line call
 into rag/retriever.py) so it's wired directly as a node here.
@@ -47,7 +49,11 @@ def build_workflow(llm: LLMProvider):
     graph.set_entry_point("intent")
     graph.add_edge("intent", "schema_retrieval")
     graph.add_edge("schema_retrieval", "sql_generation")
-    graph.add_edge("sql_generation", "validation")
+    def when_there_is_sql(state: AgentState) -> str:
+        return "validation" if state["sql"] else "visualization"  # no SQL: the model said no
+
+    routes = {"validation": "validation", "visualization": "visualization"}
+    graph.add_conditional_edges("sql_generation", when_there_is_sql, routes)
 
     def after_validation(state: AgentState) -> str:
         if state["is_valid"]:
@@ -60,7 +66,7 @@ def build_workflow(llm: LLMProvider):
         "validation", after_validation,
         {"execution": "execution", "repair": "repair", "explanation": "explanation"},
     )
-    graph.add_edge("repair", "validation")
+    graph.add_conditional_edges("repair", when_there_is_sql, routes)
 
     def after_execution(state: AgentState) -> str:
         if not state.get("execution_error"):

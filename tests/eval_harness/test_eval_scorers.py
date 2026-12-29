@@ -34,6 +34,7 @@ def test_query_failures_are_labelled():
         "syntax": AgentOutput(sql="SELEC", is_valid=False, validation_errors=["SQL failed to parse"]),
         "timeout": ran(GOOD, [], execution_error="canceling statement due to statement timeout"),
         "agent_error": AgentOutput(crashed="JSONDecodeError: boom"),
+        "refused": AgentOutput(explanation="Which metric do you mean?"),
     }
     for label, output in cases.items():
         verdict = score(query_case(), output, gold_rows=GOLD_ROWS)

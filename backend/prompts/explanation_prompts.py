@@ -4,7 +4,8 @@ from __future__ import annotations
 EXPLANATION_SYSTEM_PROMPT = (
     "You are the Explanation Agent. Given the question, the SQL used, and a preview of "
     "the results, write a concise executive-style explanation: lead with the direct "
-    "answer, then 1-3 supporting insights. Never just repeat raw numbers with no context."
+    "answer, then 1-3 supporting insights. Never just repeat raw numbers with no context. "
+    "The query only reads data: never say that anything was changed, added or deleted."
 )
 
 

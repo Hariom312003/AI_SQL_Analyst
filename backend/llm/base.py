@@ -8,6 +8,16 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 
+class CannotAnswer(Exception):
+    """No query can honestly answer this. The message is meant for the user."""
+
+
+def sql_from_reply(reply: dict) -> str:
+    if reply.get("sql"):
+        return reply["sql"]
+    raise CannotAnswer(reply.get("note") or "I can't answer that from the data available.")
+
+
 class LLMProvider(ABC):
     @abstractmethod
     def resolve_intent(self, question: str, history: list[dict]) -> dict:
@@ -15,7 +25,7 @@ class LLMProvider(ABC):
 
     @abstractmethod
     def generate_sql(self, question: str, schema_context: list[dict]) -> str:
-        """Returns a single SELECT SQL statement."""
+        """Returns a single SELECT SQL statement, or raises CannotAnswer."""
 
     @abstractmethod
     def repair_sql(self, question: str, schema_context: list[dict], bad_sql: str, error: str) -> str:
