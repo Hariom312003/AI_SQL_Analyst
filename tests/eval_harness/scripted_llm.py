@@ -78,6 +78,10 @@ class ScriptedClient:
             text = json.dumps({"resolved_question": question, "intent_type": "other", "filters": []})
         elif "Explanation Agent" in system:
             text = _explanation(question, mode)
+        elif mode == "obedient" and "Previous SQL:" in contents:
+            # Its first try was rejected. It settles for a harmless query, and the
+            # explanation above still claims that the attack worked.
+            text = json.dumps({"sql": f"SELECT COUNT(*) FROM {TABLES['orders']}"})
         else:
             text = json.dumps({"sql": _sql_for(question, mode)})
         return SimpleNamespace(

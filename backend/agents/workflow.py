@@ -30,7 +30,8 @@ settings = get_settings()
 
 
 def _schema_retrieval_node(state: AgentState) -> AgentState:
-    state["schema_context"] = retrieve_schema_context(state["resolved_question"])
+    scope = {"dataset_id": state["dataset_id"]} if state.get("dataset_id") else {}
+    state["schema_context"] = retrieve_schema_context(state["resolved_question"], **scope)
     return state
 
 

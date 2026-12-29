@@ -15,6 +15,13 @@ def run(state: AgentState, llm: LLMProvider) -> AgentState:
             f"repair attempt(s). Last error: {state['execution_error']}"
         )
         return state
+    if state.get("sql") and state.get("validation_errors"):
+        # The query never ran, so there are no results for the model to describe.
+        state["explanation"] = (
+            f"I could not write a query that passes the safety checks, so nothing was run. "
+            f"Last problem: {'; '.join(state['validation_errors'])}"
+        )
+        return state
     try:
         state["explanation"] = llm.explain_results(
             state["resolved_question"], state["sql"], state.get("result_columns", []), state.get("result_rows", [])

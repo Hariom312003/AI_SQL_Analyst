@@ -310,7 +310,7 @@ elif st.session_state.navigation == "💬 AI Chat":
             with st.chat_message("assistant", avatar="🤖"):
                 status_box = st.status("Thinking... Resolving intent & retrieving schema context", expanded=True)
                 try:
-                    payload = {"question": question}
+                    payload = {"question": question, "dataset_id": ds["id"]}
                     if st.session_state.conversation_id:
                         payload["conversation_id"] = st.session_state.conversation_id
                     
@@ -323,8 +323,12 @@ elif st.session_state.navigation == "💬 AI Chat":
                     data = r.json()
                     st.session_state.conversation_id = data["conversation_id"]
 
-                    status_box.update(label="SQL validated successfully. Executing and visualizing..." if data["sql"]
-                                      else "Answered without running a query.", state="complete")
+                    if not data["sql"]:
+                        status_box.update(label="Answered without running a query.", state="complete")
+                    elif data.get("validation_errors") or data.get("execution_error"):
+                        status_box.update(label="The query failed its checks. No results.", state="error")
+                    else:
+                        status_box.update(label="Query checked and run.", state="complete")
                     time.sleep(0.2)
                     status_box.update(expanded=False)
 

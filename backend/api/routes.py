@@ -232,7 +232,12 @@ async def ask(
     ).scalars().all()
     history = load_history(history_rows)
 
-    initial_state = {"question": payload.question, "history": history, "conversation_id": str(conversation_id)}
+    initial_state = {
+        "question": payload.question,
+        "history": history,
+        "conversation_id": str(conversation_id),
+        "dataset_id": str(payload.dataset_id) if payload.dataset_id else None,
+    }
 
     try:
         # In a worker thread, so a slow model reply does not freeze every other request.

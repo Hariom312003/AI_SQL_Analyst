@@ -41,13 +41,13 @@ class EmptySession:
         pass
 
 
-def _ask(workflow, during=None):
+def _ask(workflow, during=None, **extra):
     """POST one question; `during(client)` runs while it is still being answered."""
 
     async def scenario():
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-            chat = asyncio.create_task(client.post("/api/v1/chat/ask", json={"question": "total revenue?"}))
+            chat = asyncio.create_task(client.post("/api/v1/chat/ask", json={"question": "total revenue?", **extra}))
             seen = await during(client) if during else None
             return await chat, seen
 
@@ -97,3 +97,17 @@ def test_a_model_failure_says_why(error, status):
 
     assert chat.status_code == status
     assert chat.json()["detail"] == str(error)
+
+
+def test_the_selected_dataset_reaches_the_agent():
+    seen = {}
+
+    class RecordingWorkflow:
+        def invoke(self, state):
+            seen.update(state)
+            return {"explanation": "done"}
+
+    chat, _ = _ask(RecordingWorkflow(), dataset_id="00000000-0000-0000-0000-000000000001")
+
+    assert chat.status_code == 200
+    assert seen["dataset_id"] == "00000000-0000-0000-0000-000000000001"

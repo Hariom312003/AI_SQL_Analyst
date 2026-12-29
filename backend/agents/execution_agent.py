@@ -21,6 +21,8 @@ def execute_sql(sql: str, engine: Engine) -> tuple[list[str], list[dict]]:
     limited_sql = f"SELECT * FROM ({sql_clean}) AS _subquery LIMIT {settings.max_result_rows}"
     try:
         with engine.connect() as conn:
+            # PostgreSQL itself refuses writes, whatever got past the validator.
+            conn.execute(text("SET TRANSACTION READ ONLY"))
             conn.execute(text("SET statement_timeout = '5s'"))
             result = conn.execute(text(limited_sql))
             columns = list(result.keys())

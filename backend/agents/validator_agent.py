@@ -20,6 +20,13 @@ _BLOCKED_FUNCTIONS = re.compile(
 )
 
 
+# Statements that write or lock. PostgreSQL accepts some of them inside WITH,
+# below an outer SELECT, so the whole tree has to be searched.
+_WRITES = (exp.Insert, exp.Update, exp.Delete, exp.Merge, exp.Create, exp.Drop, exp.Alter,
+           exp.TruncateTable, exp.Command, exp.Into, exp.Lock)
+_READ_ONLY = "Only SELECT statements are permitted (read-only enforcement)."
+
+
 def validate_sql(sql: str, known_tables: dict[str, set[str]]) -> list[str]:
     sql_clean = sql.strip().rstrip(";")
 
@@ -33,12 +40,8 @@ def validate_sql(sql: str, known_tables: dict[str, set[str]]) -> list[str]:
 
     tree = statements[0]
 
-    # A single top-level statement that isn't a SELECT can only be DDL/DML
-    # (DROP/DELETE/UPDATE/ALTER/TRUNCATE/INSERT/...) -- SQL grammar doesn't
-    # allow those to appear nested inside a SELECT, so this one check is a
-    # complete, sqlglot-version-independent read-only guarantee.
-    if not isinstance(tree, exp.Select):
-        return ["Only SELECT statements are permitted (read-only enforcement)."]
+    if not isinstance(tree, (exp.Select, exp.SetOperation)) or tree.find(*_WRITES):
+        return [_READ_ONLY]
 
     errors: list[str] = []
     cte_names = {cte.alias.lower() for cte in tree.find_all(exp.CTE) if cte.alias}

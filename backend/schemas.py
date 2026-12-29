@@ -34,6 +34,7 @@ class ColumnDescriptionUpdate(BaseModel):
 class ChatRequest(BaseModel):
     question: str
     conversation_id: uuid.UUID | None = None
+    dataset_id: uuid.UUID | None = None  # the dataset selected in the UI
 
 
 class ChatResponse(BaseModel):

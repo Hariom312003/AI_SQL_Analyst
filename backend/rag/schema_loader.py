@@ -32,7 +32,13 @@ def load_schema_documents() -> list[SchemaDocument]:
                         f"Table '{ds.table_name}' (dataset: {ds.name}). "
                         f"{ds.description or 'No description provided.'} Contains {ds.row_count} rows."
                     ),
-                    metadata={"type": "table", "table_name": ds.table_name, "dataset_id": str(ds.id)},
+                    metadata={
+                        "type": "table",
+                        "table_name": ds.table_name,
+                        "dataset_id": str(ds.id),
+                        "dataset_name": ds.name,
+                        "created_at": ds.created_at.isoformat() if ds.created_at else "",
+                    },
                 )
             )
             for col in ds.columns:
