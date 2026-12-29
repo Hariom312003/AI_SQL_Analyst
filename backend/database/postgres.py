@@ -27,10 +27,12 @@ class Base(DeclarativeBase):
     pass
 
 
-engine = create_async_engine(settings.database_url, echo=False, future=True)
+# Hosted databases close idle connections. Check each pooled one before use, so
+# the first request after a quiet spell reconnects instead of failing.
+engine = create_async_engine(settings.database_url, echo=False, future=True, pool_pre_ping=True)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
-sync_engine = create_engine(settings.sync_database_url, echo=False, future=True)
+sync_engine = create_engine(settings.sync_database_url, echo=False, future=True, pool_pre_ping=True)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
