@@ -28,7 +28,11 @@ Whenever a CSV dataset is uploaded:
 
 ## 3. Retrieval
 
-When an AI query is executing inside the LangGraph workflow:
-1. The question is run against ChromaDB to search for the **top-k** most semantically relevant column descriptors.
-2. The search returns metadata strings containing column names, types, and glossary context (e.g. `revenue: float - Final price after discount`).
-3. These retrieved columns are formatted as part of the system prompt context sent to the `sql_agent`, giving the LLM precise schema coordinates.
+The index uses TF-IDF vectors (scikit-learn), so matching is lexical rather than semantic.
+
+When a question runs through the LangGraph workflow:
+1. The question is compared with every schema document in ChromaDB.
+2. The closest matches pick up to 5 tables.
+3. The model receives **all** columns of those tables, with their types and descriptions.
+
+Sending whole tables replaced an earlier top-k column search, which could leave out columns a query needed (see [the evaluation results](../evals/README.md#what-was-wrong-and-what-changed)).
