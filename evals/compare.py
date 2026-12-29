@@ -28,6 +28,10 @@ def normalize(value):
         return value.date().isoformat() if value.time() == dt.time() else value.isoformat(sep=" ")
     if isinstance(value, dt.date):
         return value.isoformat()
+    # date minus date is a number of days; timestamp minus timestamp is an
+    # interval. "46 days" answers "how many days" just as well as 46 does.
+    if isinstance(value, dt.timedelta) and not value.seconds and not value.microseconds:
+        return ("num", float(value.days), 0)
     if hasattr(value, "item"):  # numpy scalar
         return normalize(value.item())
     return str(value).strip().casefold()

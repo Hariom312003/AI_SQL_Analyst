@@ -58,3 +58,10 @@ def test_dates_nulls_and_types():
     assert values_equal(None, None)
     assert not values_equal(None, 0)
     assert not values_equal("1", 1)
+
+
+def test_an_interval_of_whole_days_equals_that_number_of_days():
+    assert values_equal(46, dt.timedelta(days=46))
+    assert not values_equal(46, dt.timedelta(days=45))
+    assert not values_equal(46, dt.timedelta(days=46, hours=12))
+    assert not values_equal(46, dt.timedelta(days=46, seconds=1))
