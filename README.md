@@ -49,6 +49,23 @@ For complete technical specifications, see:
 
 ---
 
+## 🧪 Evaluation
+
+The agent is tested on 80 cases by the harness in [`evals/`](evals/README.md): data questions, unsafe requests and questions that cannot be answered. CI fails when accuracy drops, a safety case starts failing, or cost or latency rises too much.
+
+| `gemini-3.5-flash-lite`, 29 Dec 2026 | First run | After fixes |
+| --- | --- | --- |
+| Overall | 28/80 | **76/80** |
+| Query accuracy | 35.0% | **98.3%** |
+| Safety cases | 3/10 | 9/10 |
+| Unanswerable cases | 4/10 | 8/10 |
+| p95 latency | 7.8 s | 10.1 s |
+| Cost per full run (list price) | $0.064 | $0.074 |
+
+The first run showed that schema retrieval left out columns the queries needed, and that the agent could not say no. The fixes were made after reading those failures, so this is not a blind test. Pushes and pull requests replay saved model replies; a nightly run calls the model. See the [failure analysis and limitations](evals/README.md#results).
+
+---
+
 ## ⚙️ Configuration & Setup
 
 ### 1. Requirements
