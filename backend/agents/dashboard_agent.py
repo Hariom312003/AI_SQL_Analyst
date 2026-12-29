@@ -23,9 +23,7 @@ def sales_summary(df: pd.DataFrame) -> dict:
         return float(df[col].sum()) if col is not None and is_numeric_dtype(df[col]) else None
 
     revenue = total(first("total_price", "sales", "revenue"))
-    profit = total(first("profit"))
-    if profit is None and revenue is not None:
-        profit = revenue * 0.15  # a flat assumed margin, shown as an estimate
+    profit = total(first("profit"))  # only from a profit column, never assumed
     customer = first("customer", "customer_id", "customer_name", "user")
     order = first("order_id", "id")
     orders = int(df[order].nunique()) if order is not None else len(df)
