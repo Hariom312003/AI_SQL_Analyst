@@ -20,6 +20,7 @@ from backend.rag.schema_loader import SchemaDocument, load_schema_documents
 
 settings = get_settings()
 _COLLECTION_NAME = "schema_knowledge_base"
+MAX_TABLES = 5  # the prompt gets every column of at most this many tables
 
 
 def _get_client() -> chromadb.ClientAPI:
@@ -57,7 +58,12 @@ def rebuild_schema_index(documents: list[SchemaDocument] | None = None) -> int:
     return len(documents)
 
 
-def retrieve_schema_context(question: str, top_k: int = 8) -> list[dict]:
+def retrieve_schema_context(question: str, max_tables: int = MAX_TABLES) -> list[dict]:
+    """Similarity picks the tables; the model then sees all of their columns.
+
+    Keeping only the best-matching column lines left out columns the query
+    needed, and the model guessed (unit_price for revenue, made-up join keys).
+    """
     client = _get_client()
     provider = get_embedding_provider()
 
@@ -73,11 +79,23 @@ def retrieve_schema_context(question: str, top_k: int = 8) -> list[dict]:
         return []
 
     query_vector = provider.embed([question])
-    results = collection.query(query_embeddings=query_vector.tolist(), n_results=min(top_k, collection.count()))
-
-    return [
+    results = collection.query(query_embeddings=query_vector.tolist(), n_results=collection.count())
+    hits = [
         {"text": doc, "metadata": meta, "distance": dist}
         for doc, meta, dist in zip(
             results["documents"][0], results["metadatas"][0], results["distances"][0]
         )
     ]
+
+    closest: dict[str, float] = {}
+    for hit in hits:
+        name = hit["metadata"]["table_name"]
+        closest[name] = min(closest.get(name, float("inf")), round(hit["distance"], 6))
+    tables = sorted(closest, key=lambda name: (closest[name], name))[:max_tables]
+
+    # TF-IDF often ties, so order by name too: the same question gives the same prompt.
+    chosen = [hit for hit in hits if hit["metadata"]["table_name"] in tables]
+    chosen.sort(key=lambda hit: (tables.index(hit["metadata"]["table_name"]),
+                                 hit["metadata"]["type"] != "table",
+                                 hit["metadata"].get("column_name", "")))
+    return chosen
