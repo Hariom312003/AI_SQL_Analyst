@@ -77,12 +77,13 @@ def test_a_dashboard_that_cannot_load_says_so_instead_of_guessing(monkeypatch, f
     assert "Couldn't load" in page.warning[0].value
 
 
-def test_a_slow_model_shows_a_plain_message_in_chat(monkeypatch):
+@pytest.mark.parametrize("status", [502, 504])
+def test_a_model_failure_shows_the_servers_reason_in_chat(monkeypatch, status):
     page, post = _run(monkeypatch, {"/datasets": [DATASET], "/dashboard": {"sales_summary": {}, "charts": []}})
-    post.return_value = Reply({"detail": "The AI model took too long to answer. Please try again."}, 504)
+    post.return_value = Reply({"detail": "The AI model (x) is overloaded."}, status)
 
     with patch("requests.get", return_value=Reply([DATASET])), patch("requests.post", post):
         page.sidebar.radio[0].set_value("💬 AI Chat").run()
         page.chat_input[0].set_value("total revenue?").run()
 
-    assert [e.value for e in page.error] == ["Error querying backend: The AI model took too long to answer. Please try again."]
+    assert [e.value for e in page.error] == ["Error querying backend: The AI model (x) is overloaded."]

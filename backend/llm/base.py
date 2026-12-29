@@ -12,7 +12,11 @@ class CannotAnswer(Exception):
     """No query can honestly answer this. The message is meant for the user."""
 
 
-class ModelTimeout(Exception):
+class ModelError(Exception):
+    """The model could not answer. The message is safe to show the user."""
+
+
+class ModelTimeout(ModelError):
     """The model did not reply within the time limit."""
 
 

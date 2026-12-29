@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.agents.instrumentation import instrumented
 from backend.agents.state import AgentState
-from backend.llm.base import LLMProvider, ModelTimeout
+from backend.llm.base import LLMProvider, ModelError
 
 
 @instrumented("explanation_agent")
@@ -19,6 +19,6 @@ def run(state: AgentState, llm: LLMProvider) -> AgentState:
         state["explanation"] = llm.explain_results(
             state["resolved_question"], state["sql"], state.get("result_columns", []), state.get("result_rows", [])
         )
-    except ModelTimeout:  # the query already ran, so show its rows without the summary
-        state["explanation"] = "Here are the results. The written summary took too long, so I skipped it."
+    except ModelError as exc:  # the query already ran, so show its rows without the summary
+        state["explanation"] = f"Here are the results, without a written summary. {exc}"
     return state

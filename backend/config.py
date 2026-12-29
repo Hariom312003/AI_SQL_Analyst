@@ -68,7 +68,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"  # the model the eval scores were measured with
     llm_max_retries: int = 2
     llm_timeout_seconds: int = 60  # per model call (Gemini); not retried
 

@@ -20,8 +20,9 @@ import pytest
 from google import genai
 from google.genai import errors
 
+from backend.agents import explanation_agent
 from backend.llm import gemini_provider
-from backend.llm.base import ModelTimeout
+from backend.llm.base import ModelError, ModelTimeout
 from backend.llm.gemini_provider import GeminiProvider
 
 
@@ -139,3 +140,35 @@ def test_a_silent_model_times_out_through_the_real_sdk(monkeypatch):
     assert len(requests_seen) == 1  # no second attempt
     for connection in requests_seen:
         connection.close()
+
+
+@pytest.mark.parametrize(
+    "error, attempts, says",
+    [
+        (errors.ClientError(429, {"error": {"message": "quota"}}), 1, "usage limit"),
+        (errors.ClientError(404, {"error": {"message": "no such model"}}), 1, "Check the GEMINI_MODEL"),
+        (errors.ServerError(503, {"error": {"message": "busy"}}), 3, "overloaded"),
+    ],
+)
+def test_an_api_error_names_the_model_and_the_reason(error, attempts, says):
+    provider, mock_client = _make_provider_with_mock_client()
+    mock_client.models.generate_content.side_effect = error
+
+    with pytest.raises(ModelError, match=says) as raised:
+        provider._complete("sys", "user")
+
+    assert "gemini-2.5-flash" in str(raised.value)
+    assert mock_client.models.generate_content.call_count == attempts
+
+
+def test_a_failed_summary_keeps_the_query_results():
+    provider, mock_client = _make_provider_with_mock_client()
+    mock_client.models.generate_content.side_effect = errors.ClientError(429, {"error": {"message": "quota"}})
+
+    state = explanation_agent.run(
+        {"resolved_question": "total?", "sql": "SELECT 1", "result_columns": ["n"], "result_rows": [{"n": 1}]},
+        provider,
+    )
+
+    assert state["explanation"].startswith("Here are the results")
+    assert state["result_rows"] == [{"n": 1}]

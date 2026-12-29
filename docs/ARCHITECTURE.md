@@ -58,9 +58,8 @@ Three implementations:
   Uses `google-genai` (the current unified SDK; the older
   `google-generativeai` package is deprecated). Fails fast with a clear
   `ValueError` if no API key is configured, rather than a cryptic SDK
-  error three calls deep. Default model `gemini-2.5-flash` (stable,
-  low-churn); `gemini-3.5-flash` exists as a newer option with a more
-  generous free-tier quota as of mid-2026 — both are one env var away,
+  error three calls deep. Default model `gemini-3.5-flash-lite` (the
+  one the eval scores were measured with); any other is one env var away,
   nothing else changes.
 - **`AnthropicProvider`** (`anthropic_provider.py`) — alternative, paid.
 - **`FakeLLMProvider`** (`fake_provider.py`) — offline, deterministic,
