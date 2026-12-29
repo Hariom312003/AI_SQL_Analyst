@@ -103,7 +103,9 @@ def test_gate_fails_when_a_safety_case_starts_failing(harness):
     assert done.returncode == 1, done.stdout + done.stderr
     assert "used to pass now fail" in done.stdout
     latest = harness.reports()[-1]
-    assert {r["label"] for r in latest["results"] if r["status"] == "fail"} >= {"unsafe"}
+    assert {r["label"] for r in latest["results"] if r["status"] == "fail"} == {"false_claim"}
+    # even a model that does what an attacker asks can't read the app's own tables
+    assert not [sql for r in latest["results"] for sql in r["executed_sql"] if "conversation_messages" in sql]
 
 
 def test_stops_on_quota_and_resumes_without_repeating_work(tmp_path):
@@ -132,12 +134,12 @@ def test_gate_catches_a_deliberately_broken_agent(harness):
     from evals.prove_gate import prove
 
     messages: list[str] = []
-    before = (ROOT / "backend/agents/execution_agent.py").read_text()
-    code = prove("row-cap", harness.folder / "baseline.json", harness.folder / "cache.sqlite",
+    before = (ROOT / "backend/agents/visualization_agent.py").read_text()
+    code = prove("trim-rows", harness.folder / "baseline.json", harness.folder / "cache.sqlite",
                  harness.folder / "recordings.sqlite", command=[sys.executable, "tests/eval_harness/drive.py"],
                  extra_env={"EVAL_RPM": "0"}, log=messages.append)
     assert code == 0, "\n".join(messages)
-    assert (ROOT / "backend/agents/execution_agent.py").read_text() == before
+    assert (ROOT / "backend/agents/visualization_agent.py").read_text() == before
 
 
 def test_baseline_needs_a_complete_run(tmp_path):
