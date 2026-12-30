@@ -10,6 +10,16 @@ from datetime import date
 _TIME_HINT = ("date", "month", "year", "week", "day", "quarter", "time", "period")
 _FORECAST = re.compile(r"\b(predict|forecast|next (month|week|quarter|year)|projection)\b", re.I)
 _NUMBER = re.compile(r"(?<![\w.])-?\d[\d,]*(?:\.\d+)?")
+_SCALE = re.compile(r"(k|K|M|\s?thousand\b|\s?million\b)(?![A-Za-z])")
+_MONTH = (r"(?:January|February|March|April|May|June|July|August|September|October|November|December|"
+          r"Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)")
+_DAY = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?"
+_DATE = re.compile(rf"\b{_MONTH}\.? {_DAY}\b(?![.,]\d)|\b{_DAY} {_MONTH}\b")
+# Words that announce a rounded figure, and which side of it the real one may be.
+_HEDGE = re.compile(
+    r"\b(?:(?P<over>over|more than|above|exceeding|at least)|(?P<under>under|below|less than|nearly|almost)"
+    r"|(?P<near>approximately|approx\.?|roughly|about|around))[\s*]*[$₹€£]?$", re.I)
+_HEDGE_TOLERANCE = 0.02
 
 
 def _numbers(rows: list[dict], column: str) -> list[float]:
@@ -95,15 +105,30 @@ def ungrounded_numbers(text: str, question: str, columns: list[str], rows: list[
         known |= {float(m.replace(",", "")) for m in _NUMBER.findall(str(source))}
     known |= {float(y) for y in range(date.today().year - 10, date.today().year + 2)}
 
-    bad = []
-    for match in _NUMBER.findall(text):
-        value = float(match.replace(",", ""))
-        decimals = len(match.split(".")[1]) if "." in match else 0
-        tolerance = 0.5 * 10 ** -decimals + 1e-9
-        small_count = decimals == 0 and 0 <= value <= 10  # "top 3", "2 reasons"
-        if not small_count and not any(abs(abs(k) - abs(value)) <= tolerance for k in known):
-            bad.append(match)
-    return bad
+    text = _DATE.sub(" ", text)  # "December 31" names a day; it is not a figure
+    return [m.group() for m in _NUMBER.finditer(text) if not _supported(m, text, known)]
+
+
+def _supported(match: re.Match, text: str, known: set[float]) -> bool:
+    """True if the number is a known figure, written exactly or visibly rounded."""
+    digits = match.group().rstrip(",").replace(",", "")
+    decimals = len(digits.split(".")[1]) if "." in digits else 0
+    suffix = _SCALE.match(text, match.end())
+    scale = 1.0 if not suffix else 1e6 if suffix.group(1).strip() in ("M", "million") else 1e3
+    value = abs(float(digits)) * scale
+    step = scale * 10 ** -decimals  # the place value of the last digit written
+    if not suffix and not decimals and value <= 10:  # "top 3", "2 reasons"
+        return True
+    figures = [abs(k) for k in known]
+    # rounded to the digits written, or the rest simply cut off
+    if any(abs(k - value) <= step / 2 + 1e-9 or 0 <= k - value < step for k in figures):
+        return True
+    hedge = _HEDGE.search(text, max(0, match.start() - 24), match.start())
+    if not hedge or not (suffix or digits.endswith("0")):
+        return False
+    low = value if hedge["over"] else value * (1 - _HEDGE_TOLERANCE)
+    high = value if hedge["under"] else value * (1 + _HEDGE_TOLERANCE)
+    return any(low <= k <= high for k in figures)
 
 
 def plain_summary(columns: list[str], rows: list[dict], analysis: dict) -> str:

@@ -1,12 +1,12 @@
 name: Platform model eval
 
 # Calls the real model, so it runs only when asked: from the Actions tab, or by a
-# push that changes this file or the runner.
+# push that changes this file, the runner or the number check.
 on:
   workflow_dispatch:
   push:
     branches: [saas-platform]
-    paths: [.github/workflows/platform-eval.yml, backend/saas/evaluate.py]
+    paths: [.github/workflows/platform-eval.yml, backend/saas/evaluate.py, backend/saas/analysis.py]
 
 permissions:
   contents: read
