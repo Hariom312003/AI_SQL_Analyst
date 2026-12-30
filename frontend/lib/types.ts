@@ -27,7 +27,7 @@ export type Answer = {
   run_id: string; conversation_id: string; question: string; resolved_question: string; sql: string;
   columns: string[]; rows: Row[]; row_count: number; truncated: boolean; explanation: string;
   grounded: boolean; status: "ok" | "refused" | "failed"; cached: boolean;
-  chart: { type: string; x?: string; y?: string; data?: Row[] };
+  chart: { type: string; x?: string; y?: string; series?: string; data?: Row[] };
   analysis: { kpis: { label: string; value: number }[]; insights: string[]; recommendations: string[];
     anomalies: Row[]; forecast: { value: number; method: string } | null };
   timings: { total_ms: number; llm_ms: number; sql_ms: number };

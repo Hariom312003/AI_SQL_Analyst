@@ -20,6 +20,7 @@ erDiagram
 | --- | --- |
 | `organizations` | name, plan, currency, active |
 | `users` | email (unique), password_hash, is_super_admin |
+| `password_resets` | user_id, token_hash, expires_at, used_at |
 | `memberships` | org_id, user_id (unique together), role |
 | `datasets` | org_id, name, table_name, current_version |
 | `dataset_versions` | version, status, progress, row_count, columns (JSON), summary (JSON), heartbeat_at; also the job queue |
@@ -35,6 +36,6 @@ Each upload becomes a table `<name>__v<n>`. A view `<name>` points at the curren
 thing the organisation's role may `SELECT`. Replacing a dataset swaps the view in one transaction.
 Column types are `boolean, bigint, numeric, date, timestamp, text`. Uploaded tables get no extra indexes.
 
-## Changing the schema
-`init_db` creates missing tables only. Before the first change to an existing table on a deployment with
-data, add Alembic migrations for schema `saas` (the original app already uses Alembic for its own tables).
+**Migrations.** Schema `saas` is versioned with Alembic in `backend/saas/migrations`; `python -m
+backend.saas.db` (and API start-up) upgrades it, including databases created before migrations existed.
+Organisation schemas are not migrated: they hold only uploaded data.

@@ -21,6 +21,16 @@ class SaasSettings(BaseSettings):
     cors_origins: str = ""  # comma separated; empty means same origin only
     allow_registration: bool = True
 
+    # Password reset emails. Both SMTP_HOST and PUBLIC_URL are needed to send them.
+    public_url: str = ""  # e.g. https://analyst.example.com; links are never built from request headers
+    smtp_host: str = ""
+    smtp_port: int = 587  # 465 uses TLS from the start, other ports use STARTTLS
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    password_reset_minutes: int = 30
+
     upload_dir: str = "./uploads/platform"
     max_upload_mb: int = 200
     max_rows: int = 5_000_000
@@ -60,6 +70,10 @@ class SaasSettings(BaseSettings):
                 problems.append("CORS_ORIGINS must not contain *")
             if self.jobs_inline:
                 problems.append("JOBS_INLINE must be false")
+            if self.smtp_host and not self.public_url.startswith("https://"):
+                problems.append("PUBLIC_URL must be an https address when SMTP_HOST is set")
+            if self.smtp_host and not self.smtp_starttls and self.smtp_port != 465:
+                problems.append("SMTP_STARTTLS must be true")
             if problems:
                 raise ValueError("Insecure production settings: " + "; ".join(problems))
         return self

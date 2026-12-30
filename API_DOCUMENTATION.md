@@ -13,6 +13,9 @@ Errors are `{"detail": "..."}`. Another organisation's resource is reported as 4
 | `POST /auth/switch` | `organization_id` | |
 | `GET /auth/me`, `PATCH /auth/me` | `name?, current_password?, new_password?` | |
 | `POST /auth/invitations/accept` | `token, name, password` | |
+| `GET /auth/options` | | Whether reset email and registration are on |
+| `POST /auth/password/forgot` | `email` | Same reply whether or not the account exists; 3 a minute per address |
+| `POST /auth/password/reset` | `token, password (10+)` | Single use; signs the user out everywhere |
 
 ## Endpoints (minimum role)
 | Endpoint | Role |

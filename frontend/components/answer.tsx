@@ -15,7 +15,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
       {chart.type === "kpi" && answer.rows[0] && (
         <div className="max-w-xs"><Stat label={answer.columns[0]} value={typeof answer.rows[0][answer.columns[0]] === "number" ? num(answer.rows[0][answer.columns[0]] as number) : String(answer.rows[0][answer.columns[0]])} /></div>
       )}
-      {chart.data && <Chart type={chart.type} data={chart.data} x={chart.x!} y={chart.y!} />}
+      {chart.data && <Chart type={chart.type} data={chart.data} x={chart.x!} y={chart.y!} series={chart.series} />}
       {analysis.insights.length > 0 && <ul className="list-disc pl-5 text-sm">{analysis.insights.map((i) => <li key={i}>{i}</li>)}</ul>}
       {analysis.recommendations.length > 0 && <p className="text-sm"><b>Suggestion:</b> {analysis.recommendations.join(" ")}</p>}
       {answer.rows.length > 0 && <DataTable columns={answer.columns} rows={answer.rows} />}

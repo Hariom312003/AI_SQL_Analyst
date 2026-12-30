@@ -19,6 +19,7 @@ The rest of this section is about the multi-tenant platform (`backend/saas`).
 | Area | Control |
 | --- | --- |
 | Passwords | Argon2id; 10 characters minimum; the same work is done for unknown emails |
+| Password reset | Single-use link, 30 minutes, only its hash stored; built from `PUBLIC_URL`, never from request headers; ends all sessions |
 | Sessions | 15-minute access token held in memory; single-use refresh token in an httpOnly, SameSite=Strict cookie; reuse revokes the chain |
 | Authorisation | Membership and role are read from the database on every request; another organisation's ids return 404 |
 | Tenant data | One schema and one login role per organisation; questions run on a connection logged in as that role |
@@ -33,7 +34,9 @@ Tests for these are in `tests/saas/test_security.py`.
 
 ## Known limitations
 
-- Email addresses are not verified, and there is no password reset or multi-factor sign-in.
+- Email addresses are not verified, and there is no multi-factor sign-in.
+- Reloading the page at the exact moment a session is being renewed can sign you out, because each refresh
+  token works once.
 - Rate limiting lets requests through if Redis is down.
 - An upload's body is received (up to the size limit) before the sign-in check runs.
 - A database role can see the *names* of other roles through PostgreSQL's catalogue if the validator were bypassed, not their data.

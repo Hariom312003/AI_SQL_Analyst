@@ -38,7 +38,7 @@ export async function request(path: string, init: RequestInit = {}, retry = true
   if (token) headers.set("authorization", `Bearer ${token}`);
   if (typeof init.body === "string") headers.set("content-type", "application/json");
   const res = await fetch(`/api/v1${path}`, { ...init, headers });
-  if (res.status === 401 && retry && !/^\/auth\/(login|register|refresh|invitations)/.test(path)) {
+  if (res.status === 401 && retry && !/^\/auth\/(login|register|refresh|invitations|password|options)/.test(path)) {
     if (await refresh()) return request(path, init, false);
     window.location.assign("/login");
   }

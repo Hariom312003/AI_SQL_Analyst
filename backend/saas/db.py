@@ -8,10 +8,13 @@ from __future__ import annotations
 import uuid
 from collections.abc import Iterator
 from datetime import datetime
+from pathlib import Path
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import (
     JSON, BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, MetaData, String, Text,
-    UniqueConstraint, create_engine, func, text,
+    UniqueConstraint, create_engine, func, inspect, text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
@@ -87,6 +90,17 @@ class RefreshToken(Base):
     user_id: Mapped[uuid.UUID] = fk("users.id")
     org_id: Mapped[uuid.UUID] = fk("organizations.id")
     family: Mapped[uuid.UUID] = mapped_column(index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PasswordReset(Base):
+    """A single-use link for choosing a new password. Only its hash is stored."""
+
+    __tablename__ = "password_resets"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = fk("users.id")
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -168,11 +182,18 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    """Creates the control-plane schema (idempotent). Run once per deployment."""
+    """Brings the control-plane schema up to date (idempotent; safe to run from
+    several processes at once)."""
+    config = Config()  # no ini file, so it does not reconfigure logging
+    config.set_main_option("script_location", str(Path(__file__).parent / "migrations"))
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(727201)"))
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS saas"))
-        Base.metadata.create_all(conn)
+        config.attributes["connection"] = conn
+        tables = inspect(conn)
+        if tables.has_table("users", schema="saas") and not tables.has_table("alembic_version", schema="saas"):
+            command.stamp(config, "0001")  # created before migrations existed
+        command.upgrade(config, "head")
 
 
 if __name__ == "__main__":

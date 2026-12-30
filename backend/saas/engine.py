@@ -15,10 +15,10 @@ from langgraph.graph import END, StateGraph
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.agents import explanation_agent, intent_agent, repair_agent, sql_agent, visualization_agent
+from backend.agents import explanation_agent, intent_agent, repair_agent, sql_agent
 from backend.agents.state import AgentState
 from backend.llm.base import LLMProvider, ModelError
-from backend.saas import analysis, tenancy
+from backend.saas import analysis, charts, tenancy
 from backend.saas.config import get_settings
 from backend.saas.db import Dataset, DatasetVersion
 from backend.saas.validator import validate
@@ -165,6 +165,13 @@ def _response(state: State, llm: LLMProvider) -> State:
     return state
 
 
+def _visualization(state: State) -> State:
+    state["chart_spec"] = charts.choose(f"{state['question']} {state['resolved_question']}",
+                                        state.get("result_columns", []), state.get("result_rows", []),
+                                        state.get("truncated", False))
+    return state
+
+
 def build_graph(llm: LLMProvider):
     graph = StateGraph(State)
     graph.add_node("understanding", lambda s: intent_agent.run(s, llm))
@@ -174,7 +181,7 @@ def build_graph(llm: LLMProvider):
     graph.add_node("execution", _execution)
     graph.add_node("analysis_step", _analysis)
     graph.add_node("response", lambda s: _response(s, llm))
-    graph.add_node("visualization", visualization_agent.run)
+    graph.add_node("visualization", _visualization)
 
     limit = get_settings().sql_repair_max_attempts
 

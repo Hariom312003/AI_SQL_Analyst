@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   invitations, database-level tenant isolation, streaming CSV ingestion with versions and a background worker,
   streamed answers, conversation history, PDF/Excel/CSV reports, dashboard and analytics, audit log.
 - Provider for OpenAI-compatible APIs, including Ollama.
+- Password reset by email or operator command, pie, histogram and heatmap charts, database migrations, and an
+  HTTPS deployment file.
 - `python -m backend.saas.evaluate` runs the 80 eval cases through the platform, with a `Platform model eval` workflow.
 - Docker Compose stack with Nginx, backup and restore scripts, load tests and a `Platform` CI workflow.
 

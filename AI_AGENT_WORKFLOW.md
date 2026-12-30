@@ -29,7 +29,7 @@ flowchart TD
 | Self-correction | `agents/repair_agent.py`, at most `SQL_REPAIR_MAX_ATTEMPTS` (2) | Yes |
 | Data analysis | `saas/analysis.py`: totals, period change, largest share, outliers, straight-line forecast | No |
 | Response | `agents/explanation_agent.py`, then a number check | Yes |
-| Visualization | `agents/visualization_agent.py`: bar, line, scatter, single value or table | No |
+| Visualization | `saas/charts.py`: pie, histogram and heatmap, then `agents/visualization_agent.py`: bar, line, scatter, single value or table | No |
 | Report | `saas/reports.py` | No |
 
 **Number check.** Each number in the written answer must match a value in the results or the analysis

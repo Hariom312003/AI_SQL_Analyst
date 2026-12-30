@@ -31,6 +31,10 @@ test("register, upload, ask, chart, download, invite", async ({ page, browser })
   await page.getByRole("button", { name: "Download PDF" }).click();
   expect((await download).suggestedFilename()).toBe("report.pdf");
 
+  await page.getByLabel("Question").fill("share of total total_price by category");
+  await page.getByRole("button", { name: "Ask" }).click();
+  await expect(page.locator(".recharts-pie-sector").first()).toBeVisible({ timeout: 30_000 });
+
   // A reload keeps the session (refresh cookie) and the history.
   await page.reload();
   await expect(page.getByRole("button", { name: "total total_price by category" })).toBeVisible();
@@ -41,7 +45,7 @@ test("register, upload, ask, chart, download, invite", async ({ page, browser })
   await page.getByRole("link", { name: "Analytics" }).click();
   await expect(page.getByTestId("chart").first()).toBeVisible();
   await page.getByRole("link", { name: "Reports" }).click();
-  await expect(page.getByRole("cell", { name: "total total_price by category" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "total total_price by category", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Team" }).click();
   await page.getByLabel("Email", { exact: true }).fill(`viewer${Date.now()}@example.com`);
@@ -64,5 +68,7 @@ test("register, upload, ask, chart, download, invite", async ({ page, browser })
 
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL(/\/login/);
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page.getByText("Email is not set up on this server.")).toBeVisible();
   expect(errors).toEqual([]);
 });

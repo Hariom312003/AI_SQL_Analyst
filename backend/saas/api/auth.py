@@ -5,14 +5,16 @@ import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from backend.saas import tenancy
+from backend.saas import mail, tenancy
 from backend.saas.config import get_settings
-from backend.saas.db import Invitation, Membership, Organization, RefreshToken, User, get_db
+from backend.saas.db import (
+    Invitation, Membership, Organization, PasswordReset, RefreshToken, User, get_db,
+)
 from backend.saas.security import (
     Principal, access_token, audit, check_password, digest, hash_password, new_token,
     principal, rate_limit,
@@ -177,7 +179,68 @@ def update_me(body: Profile, who: Principal = Depends(principal), db: Session = 
         user.password_hash = hash_password(body.new_password)
         db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id)
                    .values(expires_at=datetime.now(timezone.utc)))
+        db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+                   .values(used_at=datetime.now(timezone.utc)))
         audit(db, who.org_id, user.id, "password.changed")
+    db.commit()
+
+
+def new_reset_token(db: Session, user: User) -> str:
+    """Replaces any earlier link for this user. The caller commits."""
+    now = datetime.now(timezone.utc)
+    db.execute(update(PasswordReset).where(PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None))
+               .values(used_at=now))
+    token = new_token()
+    db.add(PasswordReset(user_id=user.id, token_hash=digest(token),
+                         expires_at=now + timedelta(minutes=get_settings().password_reset_minutes)))
+    return token
+
+
+class Forgot(BaseModel):
+    email: str
+    _email = field_validator("email")(clean_email)
+
+
+@router.get("/options")
+def options():
+    return {"password_reset_email": mail.enabled(), "registration": get_settings().allow_registration}
+
+
+@router.post("/password/forgot", status_code=202)
+def forgot_password(body: Forgot, request: Request, tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """Answers the same way whether or not the account exists."""
+    _limit(request)
+    rate_limit(f"forgot:{body.email}", 3)
+    user = db.scalar(select(User).where(User.email == body.email))
+    if user and mail.enabled():
+        link = mail.reset_link(new_reset_token(db, user))
+        audit(db, None, user.id, "password.reset_requested")
+        db.commit()
+        tasks.add_task(mail.send, user.email, "Reset your password",
+                       f"Open this link to choose a new password:\n\n{link}\n\n"
+                       f"It works once and expires in {get_settings().password_reset_minutes} minutes. "
+                       "If you did not ask for it, ignore this email.\n")
+    return {"detail": "If that account exists, a reset link has been sent."}
+
+
+class Reset(BaseModel):
+    token: str = Field(min_length=10, max_length=128)
+    password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/password/reset", status_code=204)
+def reset_password(body: Reset, request: Request, db: Session = Depends(get_db)):
+    """Sets the new password and signs the user out everywhere."""
+    _limit(request)
+    row = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == digest(body.token)).with_for_update())
+    now = datetime.now(timezone.utc)
+    if not row or row.used_at or row.expires_at < now:
+        raise HTTPException(400, "This reset link is invalid or has expired.")
+    user = db.get_one(User, row.user_id)
+    user.password_hash = hash_password(body.password)
+    row.used_at = now
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user.id).values(expires_at=now))
+    audit(db, None, user.id, "password.reset")
     db.commit()
 
 
