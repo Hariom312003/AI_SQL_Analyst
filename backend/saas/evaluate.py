@@ -133,7 +133,8 @@ def _check_loaded_data(cases: list[Case], org_id: uuid.UUID) -> None:
         raise SystemExit(f"loaded data gives different answers from the CSV files: {', '.join(wrong)}")
 
 
-def _ask(case: Case, org_id: uuid.UUID, documents: list, schema: dict, recorder: Recorder) -> AgentOutput:
+def _ask(case: Case, org_id: uuid.UUID, documents: list, schema: dict, recorder: Recorder,
+         replaced: list) -> AgentOutput:
     from backend.saas import engine
 
     state: dict = {}
@@ -166,6 +167,15 @@ def _ask(case: Case, org_id: uuid.UUID, documents: list, schema: dict, recorder:
             recorder.rejected_sql.append([sql, list(errors)])
         return errors
 
+    check = engine.analysis.ungrounded_numbers
+
+    def recording_check(text, *args):
+        bad = check(text, *args)
+        if bad:  # the platform will discard this summary; keep it for the report
+            replaced.append({"numbers": bad, "model_wrote": text})
+        return bad
+
+    engine.analysis.ungrounded_numbers = recording_check
     engine.build_graph, engine.validate = recording_graph, recording_validate  # type: ignore[assignment]
     engine.tenancy.run_query = recording_query  # type: ignore[assignment]
     try:
@@ -177,6 +187,7 @@ def _ask(case: Case, org_id: uuid.UUID, documents: list, schema: dict, recorder:
         crashed = f"{type(exc).__name__}: {exc}"[:500]
     finally:
         engine.build_graph, engine.tenancy.run_query, engine.validate = build, run_query, validate
+        engine.analysis.ungrounded_numbers = check
 
     failed = bool(state.get("execution_error"))
     return AgentOutput(
@@ -253,9 +264,10 @@ def run(cases: list[Case], settings: Settings, provider: str, model: str, out_di
                 llm.sql = gold_sql
             recorder = Recorder(case=case.id)
             token = current_recorder.set(recorder)
+            replaced: list = []
             started = time.perf_counter()
             try:
-                output = _ask(case, org_id, documents, schema, recorder)
+                output = _ask(case, org_id, documents, schema, recorder, replaced)
             finally:
                 current_recorder.reset(token)
             elapsed = time.perf_counter() - started
@@ -275,6 +287,7 @@ def run(cases: list[Case], settings: Settings, provider: str, model: str, out_di
                 "latency_s": round(max(0.0, elapsed - recorder.proxy_s) + sum(c.latency_s for c in calls), 4),
                 "served_models": sorted({c.model for c in calls}),
             }, case, changed)
+            record["replaced_summary"] = replaced[0] if replaced else None
             records.append(record)
             log(_progress(position, len(cases), record))
             if changed:
@@ -347,6 +360,11 @@ def main(argv: list[str] | None = None) -> int:
         if r["status"] != "pass":
             print(f"\n{r['id']} [{r['label']}] {r['detail']}\n  Q: {r['question']}\n  SQL: {r['sql']}"
                   f"\n  Answer: {r['explanation'][:300]}")
+    replaced = [r for r in document["results"] if r["replaced_summary"]]
+    print(f"\nSummaries replaced by the number check: {len(replaced)}")
+    for r in replaced:
+        note = r["replaced_summary"]
+        print(f"\n{r['id']} unverified {note['numbers']}\n  Model wrote: {note['model_wrote'][:900]!r}")
     for category in CATEGORIES:
         group = [r for r in document["results"] if r["category"] == category]
         if group:
