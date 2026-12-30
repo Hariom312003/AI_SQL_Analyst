@@ -66,3 +66,8 @@ uploads/*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+*.rdb
+frontend/node_modules/
+frontend/.next/
+frontend/test-results/
