@@ -1,0 +1,52 @@
+name: Platform model eval
+
+# Calls the real model, so it runs only when asked: from the Actions tab, or by a
+# push that changes this file or the runner.
+on:
+  workflow_dispatch:
+  push:
+    branches: [saas-platform]
+    paths: [.github/workflows/platform-eval.yml, backend/saas/evaluate.py]
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sql_analyst, POSTGRES_PASSWORD: sql_analyst, POSTGRES_DB: sql_analyst }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt -r requirements-platform.txt -r evals/requirements.txt -c evals/constraints.txt
+      - name: Restore cached model replies
+        uses: actions/cache/restore@v6
+        with:
+          path: evals/.cache
+          key: platform-eval-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: platform-eval-
+      - name: Check the pipeline with reference SQL
+        run: python -m backend.saas.evaluate --provider gold
+      - name: Run all 80 cases with Gemini
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m backend.saas.evaluate --provider gemini
+      - name: Save cached model replies
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: evals/.cache
+          key: platform-eval-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: platform-eval-report
+          path: evals/runs
+          if-no-files-found: warn

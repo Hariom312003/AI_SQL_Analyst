@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
-      - run: pip install -r requirements-platform.txt pytest ruff mypy types-redis
+      - run: pip install -r requirements-platform.txt pytest ruff mypy types-redis pandas
       - run: ruff check backend/saas backend/llm/openai_provider.py tests/saas loadtests
       - run: mypy backend/saas backend/llm/openai_provider.py
       - run: pytest tests/saas -q

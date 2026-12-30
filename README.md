@@ -31,6 +31,8 @@ Ask a question about a CSV in plain English. A LangGraph agent writes PostgreSQL
 
 Platform documentation: [Architecture](ARCHITECTURE.md) · [Agent workflow](AI_AGENT_WORKFLOW.md) · [API](API_DOCUMENTATION.md) · [Database](DATABASE_SCHEMA.md) · [Security](SECURITY.md) · [Performance](PERFORMANCE.md) · [Deployment](DEPLOYMENT.md) · [Audit of the original app](docs/AUDIT.md). The sections below describe the single-user app and its evaluation.
 
+To run the 80 eval cases through the platform pipeline: `python -m backend.saas.evaluate --provider gemini` (needs `GEMINI_API_KEY`), or `--provider gold` to check the pipeline with reference SQL and no model. Both need PostgreSQL and `requirements.txt` plus `requirements-platform.txt`.
+
 ## Why
 
 An LLM can turn a question into SQL, but the SQL may be wrong, may refer to columns that do not exist, or may try to change data. This project puts checks between the model and the database, and measures whether a change makes the agent better or worse.
