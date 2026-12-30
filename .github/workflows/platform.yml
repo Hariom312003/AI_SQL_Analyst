@@ -1,0 +1,53 @@
+name: Platform
+
+on:
+  push:
+    branches: [main, saas-platform]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: sql_analyst, POSTGRES_PASSWORD: sql_analyst, POSTGRES_DB: saas_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements-platform.txt pytest ruff mypy types-redis
+      - run: ruff check backend/saas backend/llm/openai_provider.py tests/saas loadtests
+      - run: mypy backend/saas backend/llm/openai_provider.py
+      - run: pytest tests/saas -q
+        env: { REQUIRE_SERVICES: "1" }
+
+  stack:
+    # Builds the production images, then runs the browser journey against them.
+    runs-on: ubuntu-latest
+    env:
+      ENVIRONMENT: local
+      COOKIE_SECURE: "false"
+      LLM_PROVIDER: fake
+      POSTGRES_PASSWORD: ci-only-postgres
+      APP_DB_PASSWORD: ci-only-app
+      SECRET_KEY: ci-only-secret-0123456789abcdef0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: docker compose -f docker-compose.platform.yml up -d --build --wait --wait-timeout 300
+      - run: npm ci && npm run typecheck && npx playwright install --with-deps chromium && npm run e2e
+        working-directory: frontend
+        env: { E2E_BASE_URL: "http://localhost:8080" }
+      - if: failure()
+        run: docker compose -f docker-compose.platform.yml logs --tail 200

@@ -222,7 +222,8 @@ class _CopyStream(io.TextIOBase):
     def __init__(self, lines: Iterator[str]):
         self._lines, self._buffer = lines, ""
 
-    def read(self, size: int = -1) -> str:
+    def read(self, size: int | None = -1) -> str:
+        size = -1 if size is None else size
         parts, length = [self._buffer], len(self._buffer)
         for line in self._lines:
             parts.append(line)
@@ -309,7 +310,7 @@ def load(path: Path, org_id: uuid.UUID, table: str, max_rows: int, max_columns: 
         warnings.append(f"{reader.malformed} malformed row(s) skipped (first lines: "
                         f"{', '.join(map(str, reader.malformed_lines))}).")
     cells = (total + reader.malformed) * len(columns)
-    bad = missing_cells + (reader.malformed + duplicates) * len(columns)
+    bad = missing_cells + (reader.malformed + (duplicates or 0)) * len(columns)
     return {
         "row_count": total,
         "columns": meta,

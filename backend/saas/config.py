@@ -41,7 +41,10 @@ class SaasSettings(BaseSettings):
 
     rate_limit_per_minute: int = 120
     auth_rate_limit_per_minute: int = 10
+    # Per process. Keep pool + overflow above the 40 request threads, and set
+    # PostgreSQL's max_connections to cover every process.
     db_pool_size: int = 10
+    db_max_overflow: int = 40
 
     @model_validator(mode="after")
     def refuse_insecure_production(self) -> SaasSettings:

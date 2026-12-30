@@ -90,7 +90,7 @@ def login(body: Login, request: Request, response: Response, db: Session = Depen
     _limit(request)
     rate_limit(f"login:{body.email}", get_settings().auth_rate_limit_per_minute)
     user = db.scalar(select(User).where(User.email == body.email))
-    if not check_password(body.password, user.password_hash if user else None):
+    if not check_password(body.password, user.password_hash if user else None) or user is None:
         audit(db, None, user.id if user else None, "login.failed")
         db.commit()
         raise HTTPException(401, "Wrong email or password.")
@@ -118,7 +118,7 @@ def refresh(response: Response, db: Session = Depends(get_db), refresh_token: st
         db.commit()
         raise HTTPException(401, "Your session has expired.")
     user = db.get(User, row.user_id)
-    if not db.scalar(select(Membership.id).where(Membership.user_id == row.user_id, Membership.org_id == row.org_id)):
+    if not user or not db.scalar(select(Membership.id).where(Membership.user_id == row.user_id, Membership.org_id == row.org_id)):
         raise HTTPException(401, "You no longer have access to this organisation.")
     row.used_at = now
     return _session(db, response, user, row.org_id, row.family)
@@ -157,7 +157,7 @@ def switch(body: Switch, response: Response, who: Principal = Depends(principal)
                                                  Membership.org_id == body.organization_id)):
         raise HTTPException(404, "Not found.")
     audit(db, body.organization_id, who.user_id, "login.switched")
-    return _session(db, response, db.get(User, who.user_id), body.organization_id)
+    return _session(db, response, db.get_one(User, who.user_id), body.organization_id)
 
 
 class Profile(BaseModel):
@@ -168,7 +168,7 @@ class Profile(BaseModel):
 
 @router.patch("/me", status_code=204)
 def update_me(body: Profile, who: Principal = Depends(principal), db: Session = Depends(get_db)):
-    user = db.get(User, who.user_id)
+    user = db.get_one(User, who.user_id)
     if body.name:
         user.name = body.name.strip()
     if body.new_password:

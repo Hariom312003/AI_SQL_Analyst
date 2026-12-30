@@ -100,6 +100,10 @@ def ask(body: Question, who: Principal = Depends(require("analyst")), db: Sessio
             audit(session, org_id, user_id, "question.asked", body.question)
         return {**answer, "run_id": run_id, "conversation_id": conversation_id, "cached": cached}
 
+    # The stream can run for many seconds. Holding this connection while save()
+    # asks for another one deadlocks the pool under load.
+    db.close()
+
     def stream() -> Iterator[str]:
         try:
             hit = None if history else _cache_get(key)
@@ -203,7 +207,7 @@ def share(run_id: uuid.UUID, body: Share, who: Principal = Depends(require("anal
 def download(run_id: uuid.UUID, fmt: Literal["csv", "xlsx", "pdf"], who: Principal = Depends(require("viewer")),
              db: Session = Depends(get_db)):
     run = _visible_run(db, run_id, who)
-    dataset = db.get(Dataset, db.get(Conversation, run.conversation_id).dataset_id)
+    dataset = db.get_one(Dataset, db.get_one(Conversation, run.conversation_id).dataset_id)
     meta = {"organisation": who.org.name, "dataset": dataset.name, "asked_at": f"{run.created_at:%d %b %Y}"}
     if fmt == "csv":
         body, media = reports.to_csv(run.answer), "text/csv"

@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from datetime import date, datetime
 from decimal import Decimal
 from functools import lru_cache
+from typing import cast
 
 from langgraph.graph import END, StateGraph
 from sqlalchemy import select
@@ -84,12 +85,12 @@ def schema_context(tables: list[tuple[Dataset, DatasetVersion]], dataset_id: uui
     selected = next(((d, v) for d, v in tables if d.id == dataset_id), None)
     if selected is None:
         return [], {}
-    names = {c["name"] for c in selected[1].columns}
-    related = [(d, v) for d, v in tables if d.id != dataset_id and names & {c["name"] for c in v.columns}]
+    names = {c["name"] for c in selected[1].columns or []}
+    related = [(d, v) for d, v in tables if d.id != dataset_id and names & {c["name"] for c in v.columns or []}]
     documents, schema = [], {}
     for dataset, version in [selected, *related][:MAX_TABLES]:
         table = dataset.table_name
-        schema[table] = {c["name"]: c["type"] for c in version.columns}
+        schema[table] = {c["name"]: c["type"] for c in version.columns or []}
         meta = {"table_name": table, "dataset_id": str(dataset.id)}
         note = " The user has selected this dataset." if dataset.id == dataset_id else ""
         if dataset.id != dataset_id:
@@ -97,7 +98,7 @@ def schema_context(tables: list[tuple[Dataset, DatasetVersion]], dataset_id: uui
         documents.append({"metadata": {**meta, "type": "table"},
                           "text": f"Table '{table}' (dataset: {dataset.name}), {version.row_count} rows. "
                                   f"Today is {date.today().isoformat()}.{note}"})
-        for c in version.columns:
+        for c in version.columns or []:
             span = f" Range {c['min']} to {c['max']}." if c.get("min") is not None else ""
             documents.append({
                 "metadata": {**meta, "type": "column", "column_name": c["name"],
@@ -219,7 +220,7 @@ def answer(org_id: uuid.UUID, question: str, history: list[dict], documents: lis
         llm = TimedLLM(get_llm())
         state: dict = {"question": question, "history": history, "org_id": org_id,
                        "schema": schema, "schema_context": documents, "resolved_question": question}
-        for update in build_graph(llm).stream(state, stream_mode="updates"):
+        for update in build_graph(cast(LLMProvider, llm)).stream(state, stream_mode="updates"):
             for node, changed in update.items():
                 state.update(changed or {})
                 yield "step", {"step": node, "sql": state.get("sql")}

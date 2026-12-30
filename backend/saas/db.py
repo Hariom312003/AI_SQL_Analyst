@@ -19,7 +19,7 @@ from backend.saas.config import get_settings
 
 settings = get_settings()
 engine = create_engine(settings.saas_database_url, pool_pre_ping=True,
-                       pool_size=settings.db_pool_size, max_overflow=settings.db_pool_size)
+                       pool_size=settings.db_pool_size, max_overflow=settings.db_max_overflow)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

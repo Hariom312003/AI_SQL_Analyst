@@ -12,6 +12,25 @@ Ask a question about a CSV in plain English. A LangGraph agent writes PostgreSQL
 
 <sub>Screenshot of a local run in offline mode (rule-based provider, no API key) on the bundled demo data.</sub>
 
+## Two ways to run it
+
+| | Single-user demo (below) | Multi-tenant platform |
+| --- | --- | --- |
+| UI | Streamlit | Next.js |
+| Sign-in, roles, organisations | none | yes |
+| Data isolation | none | a database schema and role per organisation |
+| Start with | `streamlit run app.py` | [DEPLOYMENT.md](DEPLOYMENT.md) |
+
+**Do not put customer data in the single-user demo: it has no sign-in.**
+
+[![Platform](https://github.com/Hariom312003/AI_SQL_Analyst/actions/workflows/platform.yml/badge.svg)](https://github.com/Hariom312003/AI_SQL_Analyst/actions/workflows/platform.yml)
+
+<img src="docs/images/platform-dashboard.png" width="720" alt="The platform dashboard">
+
+<img src="docs/images/platform-chat.png" width="720" alt="The platform's AI Analyst page with an answer, chart and result table">
+
+Platform documentation: [Architecture](ARCHITECTURE.md) · [Agent workflow](AI_AGENT_WORKFLOW.md) · [API](API_DOCUMENTATION.md) · [Database](DATABASE_SCHEMA.md) · [Security](SECURITY.md) · [Performance](PERFORMANCE.md) · [Deployment](DEPLOYMENT.md) · [Audit of the original app](docs/AUDIT.md). The sections below describe the single-user app and its evaluation.
+
 ## Why
 
 An LLM can turn a question into SQL, but the SQL may be wrong, may refer to columns that do not exist, or may try to change data. This project puts checks between the model and the database, and measures whether a change makes the agent better or worse.

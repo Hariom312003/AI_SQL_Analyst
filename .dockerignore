@@ -1,0 +1,9 @@
+**/node_modules
+frontend/.next
+frontend/test-results
+.git
+.env*
+uploads
+chroma_db
+**/__pycache__
+*.rdb

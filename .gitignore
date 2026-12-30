@@ -71,3 +71,5 @@ Desktop.ini
 frontend/node_modules/
 frontend/.next/
 frontend/test-results/
+frontend/tsconfig.tsbuildinfo
+loadtests/results/

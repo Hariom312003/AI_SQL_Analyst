@@ -61,7 +61,7 @@ def upload(file: UploadFile = File(...), name: str | None = Form(None, max_lengt
         dataset = owned(db, Dataset, dataset_id, who)
     else:
         count = db.scalar(select(func.count()).select_from(Dataset).where(Dataset.org_id == who.org_id))
-        if count >= settings.max_datasets_per_org:
+        if (count or 0) >= settings.max_datasets_per_org:
             raise HTTPException(409, f"Your plan allows {settings.max_datasets_per_org} datasets.")
         display = (name or filename.rsplit(".", 1)[0]).strip()[:120] or "dataset"
         taken = set(db.scalars(select(Dataset.table_name).where(Dataset.org_id == who.org_id)))
@@ -125,7 +125,9 @@ class ColumnUpdate(BaseModel):
 def describe_column(dataset_id: uuid.UUID, column: str, body: ColumnUpdate,
                     who: Principal = Depends(require("manager")), db: Session = Depends(get_db)):
     version = datasets.current_version(db, owned(db, Dataset, dataset_id, who))
-    columns = [dict(c) for c in (version.columns or [])] if version else []
+    if not version:
+        raise HTTPException(409, "This dataset is not ready yet.")
+    columns = [dict(c) for c in version.columns or []]
     target = next((c for c in columns if c["name"] == column), None)
     if not target:
         raise HTTPException(404, "Column not found.")
@@ -137,7 +139,7 @@ def describe_column(dataset_id: uuid.UUID, column: str, body: ColumnUpdate,
 @router.delete("/{dataset_id}", status_code=204)
 def delete(dataset_id: uuid.UUID, who: Principal = Depends(require("manager")), db: Session = Depends(get_db)):
     dataset = owned(db, Dataset, dataset_id, who)
-    versions = db.scalars(select(DatasetVersion).where(DatasetVersion.dataset_id == dataset.id)).all()
+    versions = list(db.scalars(select(DatasetVersion).where(DatasetVersion.dataset_id == dataset.id)).all())
     audit(db, who.org_id, who.user_id, "dataset.deleted", dataset.name)
     db.delete(dataset)  # versions, conversations and their answers cascade
     db.commit()

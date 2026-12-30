@@ -1,0 +1,4 @@
+# Used by the platform CI job: `ruff check backend/saas tests/saas loadtests`
+[lint]
+select = ["E", "F"]
+ignore = ["E501", "E731", "E741"]

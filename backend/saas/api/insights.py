@@ -20,8 +20,7 @@ _REVENUE = re.compile(r"(revenue|sales|total|amount)", re.I)
 def revenue_column(columns: list[dict]) -> str | None:
     numeric = [c["name"] for c in columns if c["type"] in ("bigint", "numeric") and _REVENUE.search(c["name"])
                and not re.search(r"(qty|quantity|count|units|_id$|tax|discount)", c["name"])]
-    return min(numeric, key=lambda n: (["revenue", "sales", "total", "amount"].index(_REVENUE.search(n)[1].lower()),
-                                       n), default=None)
+    return min(numeric, key=lambda n: (next(i for i, word in enumerate(("revenue", "sales", "total", "amount")) if word in n.lower()), n), default=None)
 
 
 @router.get("/dashboard")
@@ -31,9 +30,9 @@ def dashboard(who: Principal = Depends(require("viewer")), db: Session = Depends
         & (DatasetVersion.version == Dataset.current_version)).where(Dataset.org_id == who.org_id)).all()
     revenue = []
     for dataset, version in ready:
-        column = revenue_column(version.columns)
+        column = revenue_column(version.columns or [])
         if column:
-            total = next(c for c in version.columns if c["name"] == column).get("sum")
+            total = next(c for c in version.columns or [] if c["name"] == column).get("sum")
             revenue.append({"dataset": dataset.name, "column": column, "total": float(total or 0)})
     runs = QueryRun.org_id == who.org_id
     total, failed, cached, avg_ms, p95, llm_ms, sql_ms = db.execute(select(
@@ -51,8 +50,8 @@ def dashboard(who: Principal = Depends(require("viewer")), db: Session = Depends
         "datasets": db.scalar(select(func.count()).select_from(Dataset).where(Dataset.org_id == who.org_id)),
         "records": sum(v.row_count for _, v in ready),
         "revenue": revenue,  # listed per dataset: adding different files could double count
-        "health": [{"dataset": d.name, "score": v.summary["health_score"],
-                    "warnings": len(v.summary["warnings"])} for d, v in ready],
+        "health": [{"dataset": d.name, "score": (v.summary or {}).get("health_score"),
+                    "warnings": len((v.summary or {}).get("warnings", []))} for d, v in ready],
         "queries": {"total": total, "failed": failed, "cached": cached,
                     "avg_ms": round(avg_ms or 0), "p95_ms": round(p95 or 0),
                     "avg_llm_ms": round(llm_ms or 0), "avg_sql_ms": round(sql_ms or 0)},
@@ -68,7 +67,7 @@ def analytics(dataset_id: uuid.UUID, who: Principal = Depends(require("viewer"))
     version = datasets.current_version(db, dataset)
     if not version:
         raise HTTPException(409, "This dataset is not ready yet.")
-    columns, table = version.columns, dataset.table_name
+    columns, table = version.columns or [], dataset.table_name
     metric = revenue_column(columns)
     when = next((c["name"] for c in columns if c["type"] in ("date", "timestamp")), None)
     categories = [c["name"] for c in columns if c["type"] == "text" and 2 <= c["distinct"] <= 200][:3]

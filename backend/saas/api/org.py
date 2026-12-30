@@ -38,7 +38,7 @@ class RoleChange(BaseModel):
 
 @router.patch("/organization", status_code=204)
 def update_org(body: OrgUpdate, who: Principal = Depends(require("admin")), db: Session = Depends(get_db)):
-    org = db.get(Organization, who.org_id)
+    org = db.get_one(Organization, who.org_id)
     org.name = body.name or org.name
     org.currency = body.currency or org.currency
     audit(db, who.org_id, who.user_id, "organization.updated")

@@ -38,7 +38,7 @@ def analyze(question: str, columns: list[str], rows: list[dict], truncated: bool
             ("Total", sum(values)), ("Average", statistics.fmean(values)),
             ("Highest", max(values)), ("Lowest", min(values)))]
 
-    is_series = bool(label) and any(h in label.lower() for h in _TIME_HINT)
+    is_series = bool(label) and any(h in str(label).lower() for h in _TIME_HINT)
     if is_series and len(values) == len(rows) >= 2:
         ordered = sorted(rows, key=lambda r: str(r[label]))
         series = [r[metric] for r in ordered]

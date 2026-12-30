@@ -46,7 +46,7 @@ def provision(org_id: uuid.UUID) -> None:
         conn.execute(text("SELECT pg_advisory_xact_lock(727202)"))
         exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :n"), {"n": name}).scalar()
         verb = "ALTER" if exists else "CREATE"
-        conn.exec_driver_sql(f"{verb} ROLE {name} LOGIN PASSWORD '{password}' CONNECTION LIMIT 20")
+        conn.exec_driver_sql(f"{verb} ROLE {name} LOGIN PASSWORD '{password}' CONNECTION LIMIT 60")
         conn.exec_driver_sql(f"CREATE SCHEMA IF NOT EXISTS {name}")
         conn.exec_driver_sql(f"GRANT USAGE ON SCHEMA {name} TO {name}")
         conn.exec_driver_sql(f"ALTER ROLE {name} SET search_path = {name}")
@@ -107,4 +107,4 @@ def run_query(org_id: uuid.UUID, sql: str, row_limit: int | None = None,
         raise QueryError(str(exc.orig).splitlines()[0]) from exc
     except Exception as exc:  # raw-cursor errors are not wrapped by SQLAlchemy
         raise QueryError(str(exc).splitlines()[0]) from exc
-    return columns, rows[:limit], len(rows) > limit
+    return columns, list(rows[:limit]), len(rows) > limit

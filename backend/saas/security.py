@@ -110,7 +110,11 @@ def principal(request: Request, db: Session = Depends(get_db)) -> Principal:
     if not org.active:
         raise HTTPException(403, "This organisation is suspended.")
     rate_limit(f"user:{user_id}", get_settings().rate_limit_per_minute)
-    return Principal(user, org, membership.role)
+    role = membership.role
+    # Return the connection to the pool: this dependency and the endpoint run at
+    # different times, and holding it in between can exhaust the pool under load.
+    db.commit()
+    return Principal(user, org, role)
 
 
 def require(role: str):

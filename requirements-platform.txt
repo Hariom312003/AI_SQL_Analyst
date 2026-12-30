@@ -1,4 +1,23 @@
--r requirements.txt
+# The multi-tenant platform only. The original app's extras (Streamlit, ChromaDB,
+# pandas, Plotly) are in requirements.txt and are not needed here.
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+pydantic-settings
+sqlalchemy
+greenlet
+asyncpg
+psycopg2-binary
+alembic
+sqlglot
+charset-normalizer
+langgraph
+langchain-core
+httpx
+anthropic
+google-genai
+loguru
 argon2-cffi
 pyjwt
 redis

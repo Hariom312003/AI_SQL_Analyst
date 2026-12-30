@@ -50,7 +50,7 @@ def validate(sql: str, schema: dict[str, dict[str, str]]) -> list[str]:
         return [f"Function(s) not allowed: {', '.join(sorted(blocked))}."]
 
     try:
-        qualify(tree.copy(), schema=schema, dialect="postgres", validate_qualify_columns=True,
+        qualify(tree.copy(), schema=dict(schema), dialect="postgres", validate_qualify_columns=True,
                 quote_identifiers=False, identify=False)
     except Exception as exc:  # noqa: BLE001 - if it cannot be resolved, do not run it
         return [f"Unknown or ambiguous column: {str(exc).splitlines()[0]}"]
