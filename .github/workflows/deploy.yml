@@ -1,0 +1,60 @@
+name: Deploy
+
+# Run by hand from the Actions tab. Needs the secrets DEPLOY_SSH_KEY and
+# GEMINI_API_KEY; DEPLOY_KNOWN_HOSTS (output of `ssh-keyscan SERVER`) is
+# recommended, so the key is only ever sent to your server. See DEPLOYMENT.md.
+on:
+  workflow_dispatch:
+    inputs:
+      host: { description: Server address, required: true }
+      user: { description: SSH user (with sudo), required: true }
+      domain: { description: Domain pointing at the server, required: true }
+      allow_registration: { description: Let anyone sign up, type: boolean, default: true }
+
+permissions:
+  contents: read
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOST: ${{ inputs.host }}
+      REMOTE_USER: ${{ inputs.user }}
+      DOMAIN: ${{ inputs.domain }}
+      ALLOW_REGISTRATION: ${{ inputs.allow_registration }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the inputs
+        run: |
+          for value in "$HOST" "$REMOTE_USER" "$DOMAIN"; do
+            [[ $value =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || { echo "Unexpected characters in an input"; exit 1; }
+          done
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [ -n "$SSH_KEY" ] || { echo "Add the DEPLOY_SSH_KEY secret first"; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy)
+          if [ -n "$KNOWN_HOSTS" ]; then
+            printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+            strict=yes
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS is not set, so the server's identity is not checked"
+            strict=accept-new
+          fi
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  StrictHostKeyChecking %s\n' "$strict" > ~/.ssh/config
+      - name: Copy the code
+        run: git archive HEAD | ssh "$REMOTE_USER@$HOST" 'mkdir -p analyst && tar -x -C analyst'
+      - name: Build and start
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          printf '%s\n' "$GEMINI_API_KEY" | ssh "$REMOTE_USER@$HOST" \
+            "cd analyst && DOMAIN='$DOMAIN' ALLOW_REGISTRATION='$ALLOW_REGISTRATION' scripts/deploy.sh"
+      - name: Check the live site
+        run: curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors "https://$DOMAIN/api/v1/ready"

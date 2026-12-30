@@ -42,6 +42,13 @@ Caddy gets the certificate by itself and replaces Nginx. Keep `ENVIRONMENT=produ
 `COOKIE_SECURE=true`. Decide whether strangers may sign up: `ALLOW_REGISTRATION=false` after creating your
 own account closes it.
 
+**Or from GitHub.** Add the secret `DEPLOY_SSH_KEY` (a private key the server accepts) and, preferably,
+`DEPLOY_KNOWN_HOSTS` (the output of `ssh-keyscan SERVER`). Then run **Actions → Deploy** with the server
+address, user and domain. It uses the `GEMINI_API_KEY` secret, creates the other secrets on the server on
+the first run, and checks `/api/v1/ready`. Run it again with sign-ups turned off once you have your account.
+The free Gemini tier lets Google use what is sent to improve its products, and questions send sample values
+and result rows: do not put real customer data on a free key.
+
 **Password reset email** needs `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` and `SMTP_FROM` from any mail
 service. Without them, run `... exec api python -m backend.saas.admin reset-link EMAIL` and send the link to
 the account's owner.
