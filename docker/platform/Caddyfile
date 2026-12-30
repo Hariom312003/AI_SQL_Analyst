@@ -1,0 +1,20 @@
+# HTTPS for one domain. Caddy gets and renews the certificate itself.
+{$DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+	request_body {
+		max_size 201MB # keep in step with MAX_UPLOAD_MB
+	}
+
+	# Caddy drops any X-Forwarded-For sent by the client and sets the real address,
+	# which the sign-in rate limit relies on.
+	handle /api/* {
+		reverse_proxy api:8000 {
+			flush_interval -1 # answers are streamed
+		}
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

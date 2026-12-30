@@ -1,0 +1,29 @@
+# Public deployment with HTTPS. Use together with the platform file:
+#   docker compose -f docker-compose.platform.yml -f docker-compose.tls.yml up -d --build --wait
+# DOMAIN must point at this server, with ports 80 and 443 open. See DEPLOYMENT.md.
+services:
+  api:
+    environment:
+      PUBLIC_URL: https://${DOMAIN:?set DOMAIN}
+
+  # Caddy takes Nginx's place; without this, Nginx would also start.
+  nginx:
+    profiles: ["plain-http"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+    volumes:
+      - ./docker/platform/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_started }
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -66,3 +66,13 @@ uploads/*
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+*.rdb
+frontend/node_modules/
+frontend/.next/
+frontend/test-results/
+frontend/tsconfig.tsbuildinfo
+loadtests/results/
+
+# The Python "lib/" rule above must not hide the web client code.
+!frontend/lib/

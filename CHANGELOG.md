@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Multi-tenant platform (`backend/saas`, `frontend/`): organisations, sign-in, four roles and a platform admin,
+  invitations, database-level tenant isolation, streaming CSV ingestion with versions and a background worker,
+  streamed answers, conversation history, PDF/Excel/CSV reports, dashboard and analytics, audit log.
+- Provider for OpenAI-compatible APIs, including Ollama.
+- Password reset by email or operator command, pie, histogram and heatmap charts, database migrations, and an
+  HTTPS deployment file.
+- `python -m backend.saas.evaluate` runs the 80 eval cases through the platform, with a `Platform model eval` workflow.
+- Docker Compose stack with Nginx, backup and restore scripts, load tests and a `Platform` CI workflow.
+
 ### Fixed
 - Chat no longer counts rows twice after a file is uploaded again: it reads one copy, the selected dataset.
 - Queries run in a read-only transaction, and writes hidden inside `WITH`, `SELECT INTO` and `FOR UPDATE` are rejected.
