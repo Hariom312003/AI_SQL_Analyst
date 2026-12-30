@@ -1,0 +1,6 @@
+-r requirements.txt
+argon2-cffi
+pyjwt
+redis
+reportlab
+openpyxl
