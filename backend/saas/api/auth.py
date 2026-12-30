@@ -147,6 +147,19 @@ def me(who: Principal = Depends(principal), db: Session = Depends(get_db)):
             "organizations": [{"id": i, "name": n, "role": r} for i, n, r in orgs]}
 
 
+class Switch(BaseModel):
+    organization_id: uuid.UUID
+
+
+@router.post("/switch")
+def switch(body: Switch, response: Response, who: Principal = Depends(principal), db: Session = Depends(get_db)):
+    if not db.scalar(select(Membership.id).where(Membership.user_id == who.user_id,
+                                                 Membership.org_id == body.organization_id)):
+        raise HTTPException(404, "Not found.")
+    audit(db, body.organization_id, who.user_id, "login.switched")
+    return _session(db, response, db.get(User, who.user_id), body.organization_id)
+
+
 class Profile(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
     current_password: str | None = Field(None, max_length=128)
